@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  pruebas:
+    name: Lint + pruebas
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Instalar
+        run: pip install -e ".[dev]"
+      - name: Ruff
+        run: ruff check .
+      - name: Pytest
+        run: pytest -q
+
+  imagen:
+    name: Imagen Docker (build + escaneo)
+    runs-on: ubuntu-latest
+    needs: pruebas
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069  # v4.4.1
+      - name: Construir
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7.4.0
+        with:
+          context: .
+          load: true
+          tags: imagery-mcp:ci
+          build-args: PARCHES_SO=${{ github.run_id }}
+      - name: Escanear (Trivy, HIGH/CRITICAL con arreglo)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+        with:
+          image-ref: imagery-mcp:ci
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: Publicar en GHCR
+        if: github.event_name == 'push'
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          img=ghcr.io/${{ github.repository_owner }}/imagery-mcp
+          docker tag imagery-mcp:ci $img:sha-${GITHUB_SHA::7}
+          docker push $img:sha-${GITHUB_SHA::7}
+          if [ "${GITHUB_REF}" = "refs/heads/main" ]; then docker tag imagery-mcp:ci $img:main && docker push $img:main; fi
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then docker tag imagery-mcp:ci $img:${GITHUB_REF_NAME} && docker push $img:${GITHUB_REF_NAME}; fi

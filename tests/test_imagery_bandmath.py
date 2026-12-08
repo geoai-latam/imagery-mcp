@@ -8,14 +8,12 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-
-sys.path.insert(0, str(Path(__file__).parent.parent / "services" / "imagery_mcp"))
+from rasterio.transform import from_origin
 
 from imagery_mcp import bandmath, engine, lienzo, tools_bandmath
 from imagery_mcp.config import Limits
 from imagery_mcp.providers import Scene
 from imagery_mcp.radiometria import INDICES
-from rasterio.transform import from_origin
 
 BANDAS = {"blue", "green", "red", "nir", "swir16", "swir22"}
 

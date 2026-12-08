@@ -1,0 +1,7 @@
+{
+  "archivos": {},
+  "funciones": {
+    "imagery_mcp/engine.py::_ndvi_window": 62,
+    "imagery_mcp/tiles_render.py::TilesRenderMixin._read_scene_ndvi": 96
+  }
+}

@@ -11,15 +11,12 @@ Cubre:
 from __future__ import annotations
 
 import sys
+from datetime import UTC
 from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
-
-sys.path.insert(0, str(Path(__file__).parent.parent / "services" / "imagery_mcp"))
-
-from datetime import UTC
 
 from imagery_mcp import engine
 from imagery_mcp.auth import (
@@ -255,6 +252,7 @@ class TestAuth:
 class TestMiddleware:
     def _client(self):
         import httpx
+
         from imagery_mcp.server import AuthMiddleware
 
         async def echo_app(scope, receive, send):
@@ -429,6 +427,7 @@ class TestTiles:
     @pytest.mark.asyncio
     async def test_endpoint_tiles_scope_y_404(self, tmp_path, monkeypatch):
         import httpx
+
         import imagery_mcp.tiles as tiles_mod
         from imagery_mcp.server import AuthMiddleware
         from imagery_mcp.tiles import TilePool
@@ -570,8 +569,9 @@ def test_tesela_fuera_del_footprint_es_transparente(tmp_path, monkeypatch):
     import imagery_mcp.tiles as tiles_mod
     monkeypatch.setattr(tiles_mod, "_DISK_CACHE_DIR", str(tmp_path))
 
-    from imagery_mcp.tiles import _TRANSPARENT_PNG, TilePool
     from rio_tiler.errors import TileOutsideBounds
+
+    from imagery_mcp.tiles import _TRANSPARENT_PNG, TilePool
 
     pool = TilePool(provider=MagicMock())
     pool.register_scene(_scene([-75, 4, -74, 5], sid="S2EDGE"))
@@ -593,10 +593,11 @@ def test_tesela_enmascara_nubes_con_scl(tmp_path, monkeypatch):
     import io as _io
     from unittest.mock import MagicMock, patch
 
+    from PIL import Image
+
     import imagery_mcp.tiles as tiles_mod
     from imagery_mcp.providers import Scene
     from imagery_mcp.tiles import _TILESIZE, TilePool
-    from PIL import Image
 
     monkeypatch.setattr(tiles_mod, "_DISK_CACHE_DIR", str(tmp_path))
 
@@ -644,10 +645,11 @@ def test_render_diff_tile_resta_dos_escenas(tmp_path, monkeypatch):
     import io as _io
     from unittest.mock import MagicMock, patch
 
+    from PIL import Image
+
     import imagery_mcp.tiles as tiles_mod
     from imagery_mcp.providers import Scene
     from imagery_mcp.tiles import _TILESIZE, TilePool
-    from PIL import Image
 
     monkeypatch.setattr(tiles_mod, "_DISK_CACHE_DIR", str(tmp_path))
 
@@ -691,10 +693,11 @@ def test_render_rgb_true_color_usa_visual(tmp_path, monkeypatch):
     import io as _io
     from unittest.mock import MagicMock, patch
 
+    from PIL import Image
+
     import imagery_mcp.tiles as tiles_mod
     from imagery_mcp.providers import Scene
     from imagery_mcp.tiles import _TILESIZE, TilePool
-    from PIL import Image
 
     monkeypatch.setattr(tiles_mod, "_DISK_CACHE_DIR", str(tmp_path))
 
@@ -727,10 +730,11 @@ def test_render_rgb_composite_estira_bandas(tmp_path, monkeypatch):
     import io as _io
     from unittest.mock import MagicMock, patch
 
+    from PIL import Image
+
     import imagery_mcp.tiles as tiles_mod
     from imagery_mcp.providers import Scene
     from imagery_mcp.tiles import _TILESIZE, TilePool
-    from PIL import Image
 
     monkeypatch.setattr(tiles_mod, "_DISK_CACHE_DIR", str(tmp_path))
     grad = np.tile(np.linspace(500, 4000, _TILESIZE, dtype="float32"), (_TILESIZE, 1))
@@ -763,11 +767,12 @@ def test_render_rgb_composite_con_factor_no_tiene_costuras(tmp_path, monkeypatch
     import io as _io
     from unittest.mock import MagicMock, patch
 
+    from PIL import Image
+
     import imagery_mcp.tiles as tiles_mod
     from imagery_mcp.escalado import BandScaling
     from imagery_mcp.providers import Scene
     from imagery_mcp.tiles import _TILESIZE, TilePool
-    from PIL import Image
 
     monkeypatch.setattr(tiles_mod, "_DISK_CACHE_DIR", str(tmp_path))
     c1 = BandScaling(scale=0.0001, offset=-0.1)     # Collection 1: DN 1000 = reflectancia 0
@@ -840,10 +845,11 @@ def test_render_rgb_agriculture_y_swir(tmp_path, monkeypatch):
     import io as _io
     from unittest.mock import MagicMock, patch
 
+    from PIL import Image
+
     import imagery_mcp.tiles as tiles_mod
     from imagery_mcp.providers import Scene
     from imagery_mcp.tiles import _TILESIZE, TilePool
-    from PIL import Image
 
     monkeypatch.setattr(tiles_mod, "_DISK_CACHE_DIR", str(tmp_path))
     grad = np.tile(np.linspace(300, 3500, _TILESIZE, dtype="float32"), (_TILESIZE, 1))
@@ -878,10 +884,11 @@ def test_ndvi_se_renderiza_aunque_falle_abrir_la_scl(tmp_path, monkeypatch):
     import io as _io
     from unittest.mock import MagicMock, patch
 
+    from PIL import Image
+
     import imagery_mcp.tiles as tiles_mod
     from imagery_mcp.providers import Scene
     from imagery_mcp.tiles import _TILESIZE, TilePool
-    from PIL import Image
 
     monkeypatch.setattr(tiles_mod, "_DISK_CACHE_DIR", str(tmp_path))
 
@@ -915,6 +922,7 @@ def test_ndvi_se_renderiza_aunque_falle_abrir_la_scl(tmp_path, monkeypatch):
 async def test_endpoint_tiles_diff_scope_formato_404(tmp_path, monkeypatch):
     """M8: /tiles-diff aplica scope (403), formato (400) y escena ausente (404)."""
     import httpx
+
     import imagery_mcp.tiles as tiles_mod
     from imagery_mcp.server import AuthMiddleware
     from imagery_mcp.tiles import TilePool
@@ -941,6 +949,7 @@ async def test_endpoint_tiles_rgb_scope_formato_404(tmp_path, monkeypatch):
     """RGB: /tiles-rgb aplica scope (403), formato (400), combo inválido (no ruta),
     escena ausente (404)."""
     import httpx
+
     import imagery_mcp.tiles as tiles_mod
     from imagery_mcp.server import AuthMiddleware
     from imagery_mcp.tiles import TilePool
@@ -2458,6 +2467,7 @@ async def test_endpoint_tiles_diff_incompatibles_da_409(tmp_path, monkeypatch):
     from unittest.mock import patch
 
     import httpx
+
     from imagery_mcp.server import AuthMiddleware
 
     pool, _reader = _pool_con_dos_escenas(
@@ -2692,7 +2702,7 @@ def test_el_servicio_solo_importa_lo_que_declara_su_contenedor():
     import ast
     import re
 
-    raiz = Path(__file__).parent.parent / "services" / "imagery_mcp"
+    raiz = Path(__file__).parent.parent
     declarados = {
         re.split(r"[<>=!\[ ]", linea.strip())[0].lower().replace("-", "_")
         for linea in (raiz / "requirements.txt").read_text(encoding="utf-8").splitlines()

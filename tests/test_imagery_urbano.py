@@ -2,9 +2,10 @@
 
 import numpy as np
 import pytest
+from rasterio.transform import from_origin
+
 from imagery_mcp import lienzo, urbano
 from imagery_mcp.config import Limits
-from rasterio.transform import from_origin
 
 
 def caja(x0, y0, x1, y1):

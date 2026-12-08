@@ -12,8 +12,6 @@ from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "services" / "imagery_mcp"))
-
 duckdb = pytest.importorskip("duckdb")
 
 from imagery_mcp.catalogo import ID_C1, Catalogo, CatalogoError, ConCatalogo

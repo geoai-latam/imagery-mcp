@@ -8,12 +8,10 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-
-sys.path.insert(0, str(Path(__file__).parent.parent / "services" / "imagery_mcp"))
+from rasterio.transform import from_origin
 
 from imagery_mcp import engine, inundacion, lienzo, tools_inundacion
 from imagery_mcp.config import Limits
-from rasterio.transform import from_origin
 
 # cubre la rejilla falsa (_TR: 400 × 400 m en UTM 18N)
 AOI = {"type": "Polygon", "coordinates": [[[-75.183, 8.635], [-75.177, 8.635], [-75.177, 8.641], [-75.183, 8.641], [-75.183, 8.635]]]}

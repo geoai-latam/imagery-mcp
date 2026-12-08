@@ -1,4 +1,4 @@
-# imagery-mcp — dependencias propias (NO entran al contenedor de la app)
+# imagery-mcp — dependencias del servicio
 mcp>=1.28,<2
 rasterio>=1.4,<2
 numpy>=1.26,<3
@@ -11,3 +11,6 @@ duckdb>=1.5,<3  # catálogo GeoParquet de escenas (catalogo.py)
 pyproj>=3.6,<4  # huellas de las teselas MGRS (mgrs.py)
 morecantile>=7,<8  # malla Web Mercator de las teselas del relieve (terreno.py; ya llega con rio-tiler)
 affine>=2.4,<4  # la ventana reducida del radar (radar.py; ya llega con rasterio)
+# kit común de los servidores MCP de GeoAI LATAM (auth con scopes, rate limit, contrato GeoResult),
+# fijado a un commit de geo-copilot: subirlo es un cambio explícito
+geo-mcp-kit[otel] @ https://github.com/geoai-latam/geo-copilot/archive/151ae90588f65857ab5241a670e949a3e1e9821c.tar.gz#subdirectory=packages/geo_mcp_kit

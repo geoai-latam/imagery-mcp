@@ -2,10 +2,11 @@
 
 import numpy as np
 import pytest
+from rasterio.transform import from_origin
+
 from imagery_mcp import embeddings as emb_mod
 from imagery_mcp import lienzo, mineria
 from imagery_mcp.config import Limits
-from rasterio.transform import from_origin
 
 N = 40
 

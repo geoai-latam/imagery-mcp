@@ -2,8 +2,9 @@
 
 import numpy as np
 import pytest
-from imagery_mcp.aoi import mascara_area
 from rasterio.transform import from_origin
+
+from imagery_mcp.aoi import mascara_area
 
 TR = from_origin(0, 100, 10, 10)          # 10 × 10 px de 10 m
 

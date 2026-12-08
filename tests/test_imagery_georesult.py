@@ -6,8 +6,6 @@ import asyncio
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent.parent / "services" / "imagery_mcp"))
-
 from imagery_mcp import georesult as gr
 
 ESCENA = {"id": "S2B_MSIL2A_20260110T152639_R025_T18NWL", "datetime": "2026-01-10T15:26:39Z", "cloud_pct": 3.1}

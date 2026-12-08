@@ -1,0 +1,90 @@
+[project]
+name = "imagery-mcp"
+version = "0.1.0"
+description = "Servidor MCP de análisis satelital: Sentinel-1/2, Landsat, HLS, DEM, bosque (EUDR), inundación, minería, dosel, urbano y embeddings, con fuente y licencia en cada resultado."
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.11"
+dynamic = ["dependencies"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-asyncio>=0.23", "ruff>=0.16,<0.18"]
+
+[project.urls]
+Homepage = "https://github.com/geoai-latam/imagery-mcp"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["imagery_mcp"]
+
+[tool.setuptools.dynamic]
+dependencies = { file = ["requirements.txt"] }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "integration: llama a servicios reales (STAC, COG públicos); no corre por defecto",
+]
+asyncio_mode = "auto"
+addopts = "-m 'not integration'"
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # isort
+    "B",   # flake8-bugbear
+    "C4",  # flake8-comprehensions
+    "UP",  # pyupgrade
+    # T1.0 (#15): juntas. RUF100 solo con BLE activo — si no, borra los
+    # `# noqa: BLE001 — razón` por "sin uso". Cada `except Exception` o se
+    # estrecha, o loguea con traza, o lleva la razón escrita en el noqa.
+    "BLE", # flake8-blind-except
+    "RUF100", # noqa sin uso
+    # F1 del plan de calidad (docs/PLAN_CALIDAD_ORQUESTADOR_2026-10-04.md): TRINQUETE de complejidad.
+    # Las funciones que ya pasaban el límite llevan su `# noqa: C901/PLR0912/PLR0915` (deuda a la
+    # vista); una función NUEVA que lo pase rompe el lint, y al arreglar una vieja RUF100 obliga a
+    # quitar su noqa. La deuda solo puede bajar.
+    "C901",    # complejidad ciclomática > 12
+    "PLR0912", # más de 12 ramas
+    "PLR0915", # más de 50 sentencias
+]
+ignore = [
+    "E501",  # line too long (handled by black)
+    "B008",  # do not perform function calls in argument defaults
+    # Triaged in Fase 4 — not bugs, just style choices we keep for now.
+    "UP042", # replace-str-enum: extensive migration; keep ``str, Enum`` pattern
+    "B007",  # unused-loop-control-variable: stylistic
+    "E402",  # module-import-not-at-top: used deliberately for auth router wiring
+    "F841",  # unused-variable in catch sites (logged but not re-raised; intentional)
+    "E741",  # ambiguous-variable-name (l): one site uses `l` for Leaflet layer
+]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 12
+
+[tool.ruff.lint.isort]
+known-first-party = ["geo_copilot"]
+
+[tool.ruff.lint.per-file-ignores]
+# Test files often shadow builtins / accept unused fixtures.
+"tests/**/*.py" = ["F401", "F811", "E402", "C901", "PLR0912", "PLR0915"]
+# Scripts de validación manual: capturar CUALQUIER excepción es su trabajo
+# (la anotan en el informe del caso y siguen con el siguiente).
+"tests/manual_e2e/*.py" = ["F401", "F811", "E402", "BLE001"]
+# Generated/legacy code outside the active tree.
+"frontend/coverage/**" = ["ALL"]
+
+# Black formatter configuration
+[tool.black]
+line-length = 100
+target-version = ["py311"]
+
+# MyPy configuration

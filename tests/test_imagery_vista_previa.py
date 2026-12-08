@@ -9,13 +9,11 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-
-sys.path.insert(0, str(Path(__file__).parent.parent / "services" / "imagery_mcp"))
+from rasterio.transform import from_origin
 
 from imagery_mcp import engine, tools_vista_previa, vista_previa
 from imagery_mcp.config import Limits
 from imagery_mcp.providers import Scene
-from rasterio.transform import from_origin
 
 AOI = {"type": "Polygon", "coordinates": [[[-74.1, 4.6], [-74.09, 4.6], [-74.09, 4.61], [-74.1, 4.61], [-74.1, 4.6]]]}
 ESCENA = Scene(id="S2B_MSIL2A_20260110T152649_R025_T18NWL_20260110T204206", datetime="2026-01-10T15:26:49Z",

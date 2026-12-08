@@ -13,12 +13,10 @@ RUN echo "parches del SO: ${PARCHES_SO:-sin fecha}" && apt-get update && apt-get
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /srv
-# Contexto de build = raíz del repo (S3.1): el servicio se construye sobre el
-# kit común `packages/geo_mcp_kit`.
-COPY services/imagery_mcp/requirements.txt .
+# Contexto de build = raíz de este repo. El kit común de los MCP (geo_mcp_kit) vive en geo-copilot y
+# llega FIJADO a un commit (requirements.txt); se sube a propósito, con sus pruebas.
+COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-COPY packages/geo_mcp_kit /opt/geo_mcp_kit
-RUN pip install --no-cache-dir "/opt/geo_mcp_kit[otel]"
 # Extensiones de DuckDB del catálogo (httpfs, spatial) instaladas en la imagen: en marcha el
 # servicio corre sin HOME escribible y no las descargaría.
 ENV DUCKDB_EXTENSION_DIR=/opt/duckdb_ext
@@ -34,7 +32,7 @@ RUN python -c "import duckdb; c = duckdb.connect(); c.execute(\"SET extension_di
 # propias y vendorizadas (Trivy); fuera de la imagen final.
 RUN pip uninstall -y wheel setuptools pip
 
-COPY services/imagery_mcp/imagery_mcp/ ./imagery_mcp/
+COPY imagery_mcp/ ./imagery_mcp/
 
 # Usuario sin privilegios (mismo estándar que el sandbox endurecido).
 RUN useradd --uid 10001 --no-create-home imagery

@@ -15,7 +15,6 @@ from pathlib import Path
 import pytest
 
 rasterio = pytest.importorskip("rasterio")
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "services" / "imagery_mcp"))
 from imagery_mcp import capas_globales, radar
 
 pytestmark = pytest.mark.integration

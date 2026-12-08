@@ -9,8 +9,6 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "services" / "imagery_mcp"))
-
 pytest.importorskip("rasterio")
 
 from imagery_mcp import hidrologia, terreno

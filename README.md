@@ -1,7 +1,13 @@
 # imagery-mcp
 
-Servicio **MCP independiente** de análisis de imagery satelital (C3-v1 del
-roadmap GEO_COPILOT). Spec completo: `docs/SPEC_C3_IMAGERY_MCP_2026-07-19.md`.
+Servidor **MCP** de análisis satelital, abierto (Apache 2.0): cualquier agente (Claude, GEO Copilot,
+QGIS, el tuyo) le pasa un polígono y recibe **hechos con fuente y licencia**, nunca veredictos:
+bosque y pérdida desde una fecha de corte (EUDR), inundación por radar, indicios de minería, altura
+del dosel, crecimiento urbano, series de tiempo, quemas, relieve y cuencas, y embeddings AlphaEarth.
+
+Nació dentro de [geo-copilot](https://github.com/geoai-latam/geo-copilot) (`services/imagery_mcp`) y se
+separó con su historial el 2026-12-08. geo-copilot lo consume como un MCP externo más, por la
+imagen `ghcr.io/geoai-latam/imagery-mcp`.
 
 - **Fuente**: STAC → COG. Colección por petición (T5.5): **Sentinel-2 L2A** (10 m, por
   defecto) o **Landsat 8/9 C2 L2** (30 m, archivo desde 2013; solo Planetary Computer: en
@@ -109,15 +115,20 @@ JSON con sus scopes — mismo servidor, credenciales separadas.
 
 ```bash
 # local (dev)
-pip install -r requirements.txt
+pip install -e ".[dev]"
 IMAGERY_MCP_KEYS='[...]' python -m imagery_mcp.server
 
-# docker (compose lo levanta como servicio `imagery-mcp`)
-docker compose -f docker/docker-compose.yml up -d imagery-mcp
+# docker (imagen publicada por el CI en cada push a main y en cada tag v*)
+docker run -p 9100:9100 -e IMAGERY_MCP_KEYS='[...]' ghcr.io/geoai-latam/imagery-mcp:main
 ```
+
+El kit común de los servidores MCP (`geo_mcp_kit`: auth con scopes, rate limit, contrato GeoResult)
+vive en geo-copilot y llega **fijado a un commit** en `requirements.txt`: subirlo es un cambio
+explícito, con las pruebas de aquí.
 
 ## Tests
 
-Unit (offline) + auth + middleware viven en `tests/test_imagery_mcp.py` del
-repo raíz; la integración real (busca escena de Bogotá y computa NDVI) corre
-con `pytest -m integration tests/test_imagery_mcp.py`.
+`pytest` corre las pruebas offline (STAC y COG simulados), la auth y el trinquete de tamaño (500 líneas
+por archivo, 60 por función; `python tests/test_tamano_codigo.py --actualizar` solo baja la base).
+Las que leen datos reales: `pytest -m integration`. La integración con la app (hub, teselas, pines) sigue
+en geo-copilot (`tests/test_imagery_via_hub.py`).

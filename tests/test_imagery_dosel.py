@@ -2,6 +2,7 @@
 
 import numpy as np
 import pytest
+
 from imagery_mcp import dosel, lienzo
 from imagery_mcp.config import Limits
 
@@ -73,9 +74,10 @@ def test_nivel_de_overview_segun_el_paso():
 
 def test_una_featurecollection_mide_el_poligono_no_el_recuadro():
     """El límite de lugares-mcp llega como FeatureCollection: antes dosel medía el recuadro entero."""
+    from rasterio.transform import from_origin
+
     from imagery_mcp import embeddings as emb_mod
     from imagery_mcp.embeddings_ops import _mascara as mascara_emb
-    from rasterio.transform import from_origin
 
     tri = {"type": "Polygon", "coordinates": [[[-74.1, 4.6], [-74.0, 4.6], [-74.1, 4.7], [-74.1, 4.6]]]}
     fc = {"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {}, "geometry": tri}]}

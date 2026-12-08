@@ -13,7 +13,6 @@ import numpy as np
 import pytest
 
 rasterio = pytest.importorskip("rasterio")
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "services" / "imagery_mcp"))
 from imagery_mcp import auth, capas_globales, radar, tools_globales
 from imagery_mcp.engine import ImageryError
 
