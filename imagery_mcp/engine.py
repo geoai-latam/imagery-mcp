@@ -193,6 +193,11 @@ def _intersecta(win, ancho: int, alto: int) -> bool:
             and win.col_off + win.width > 0 and win.row_off + win.height > 0)
 
 
+def _dentro(win, ancho: int, alto: int) -> bool:  # ¿la ventana cae ENTERA dentro del raster?
+    return (win.col_off >= 0 and win.row_off >= 0
+            and win.col_off + win.width <= ancho and win.row_off + win.height <= alto)
+
+
 def read_band_window(
     href_signed: str,
     bbox4326: tuple[float, float, float, float],
@@ -263,13 +268,15 @@ def _leer_ventana(src: Any, win: Any, max_lado_px: int | None) -> tuple[np.ndarr
 
     tr = window_transform(win, src.transform)
     lado = max(int(win.height), int(win.width))
+    # AOI fuera del raster (borde MGRS): sin boundless salía recortado, corrido y «100 %» cubierto.
+    fuera = {} if _dentro(win, src.width, src.height) else {"boundless": True, "fill_value": 0}
     if not max_lado_px or lado <= max_lado_px:   # el nodata declarado (HLS: −9999) pasa a 0, el del recorte
-        d = src.read(1, window=win, masked=src.nodata not in (None, 0))
+        d = src.read(1, window=win, masked=src.nodata not in (None, 0) or bool(fuera), **fuera)
         return np.ma.filled(d, 0).astype("float32"), tr
     f = math.ceil(lado / max_lado_px)
     forma = (max(1, math.ceil(win.height / f)), max(1, math.ceil(win.width / f)))
     # Promedio, pero el 0 de nodata no debe mezclarse con datos: se lee con máscara.
-    data = src.read(1, window=win, out_shape=forma, resampling=Resampling.average, masked=True)
+    data = src.read(1, window=win, out_shape=forma, resampling=Resampling.average, masked=True, **fuera)
     from affine import Affine
 
     return data.filled(0).astype("float32"), tr * Affine.scale(win.width / forma[1], win.height / forma[0])
