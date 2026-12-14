@@ -31,7 +31,7 @@ MAX_PX = 1500   # ~17 m en un área de 25 km: deja usar las overviews del COG (a
 UMBRAL_RANGO = (-26.0, -12.0)   # donde puede caer un umbral de agua en VV (literatura: −15 a −20 dB)
 #: Calibrado 2026-12-13 contra 5 delineaciones oficiales, con el mismo método (docs/CALIBRACION_INUNDACION.md):
 #: Copernicus EMS EMSR865 (Sinú, Sentinel-1 del 02, 08 y 14-feb-2026, dos órbitas) y UNOSAT FL20241112COL
-#: (Bojayá y Riosucio, TerraSAR-X del 17-nov-2024). −15 dB tuvo el mejor PEOR caso (F1 ≥ 0,61 en inundación
+#: (Bojayá y Riosucio, TanDEM-X del 17-nov-2024). −15 dB tuvo el mejor PEOR caso (F1 ≥ 0,61 en inundación
 #: nueva; ≥ 0,85 en agua total). La regla anterior (Otsu y, fuera de (−26, −12), −18) bajaba a F1 0,31 y 0,50:
 #: en el Sinú (02-feb) Otsu salió del rango en 7 de 8 teselas y el −18 veía 1 de cada 6 ha inundadas.
 UMBRAL_CALIBRADO = -15.0

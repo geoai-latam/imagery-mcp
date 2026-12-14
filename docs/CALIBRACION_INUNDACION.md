@@ -17,8 +17,8 @@ licencia abierta.
 | Copernicus EMS **EMSR865** DEL_PRODUCT v2 | Río Sinú, Córdoba | 2026‑02‑02 23:14 UTC | Sentinel‑1 (órbita 150 asc.) | `observedEvent` (26.076 ha) contra la inundación **nueva** |
 | EMSR865 DEL_MONIT01 v1 | ídem | 2026‑02‑08 23:14 UTC* | Sentinel‑1 | ídem (35.175 ha) |
 | EMSR865 DEL_MONIT02 v1 | ídem | 2026‑02‑14 10:50 UTC | Sentinel‑1 (142 desc.) | ídem (19.882 ha) |
-| UNOSAT **FL20241112COL** | Atrato, Bojayá (Chocó) | 2024‑11‑17 | TerraSAR‑X | `WaterExtent` (9.867 ha) contra el agua **total** |
-| UNOSAT FL20241112COL | Atrato, Riosucio (Chocó) | 2024‑11‑17 | TerraSAR‑X | ídem (3.251 ha) |
+| UNOSAT **FL20241112COL** (producto 4030) | Atrato, Bojayá (Chocó) | 2024‑11‑17 | TanDEM‑X | `WaterExtent` (9.867 ha) contra el agua **total** |
+| UNOSAT FL20241112COL (producto 4030) | Atrato, Riosucio (Chocó) | 2024‑11‑17 | TanDEM‑X | ídem (3.251 ha) |
 
 \* La escena de las 23:14 del 8 de febrero no está en Planetary Computer, posiblemente porque es de
 Sentinel‑1D. Se usó la pasada de ese día de las 10:49 UTC (142 desc.), 12 h antes. Es la comparación
@@ -26,7 +26,7 @@ menos estricta de las cinco.
 
 Ojo con EMSR865: la cifra de «Flooded area» que publica el producto (66.557 ha el 2 de febrero) es la
 capa *modelada*. La que se compara es `observedEvent`, extraída del SAR. UNOSAT es una verdad de **otro
-sensor** (banda X); las de Copernicus salen también de Sentinel‑1 y no son del todo independientes.
+sensor** (TanDEM‑X, banda X); las de Copernicus salen también de Sentinel‑1 y no son del todo independientes.
 
 ## Cómo se midió
 
@@ -75,11 +75,30 @@ eligió −15 dB por el peor caso, y además está dentro del rango de la litera
   ve agua bajo bosque cerrado, y el requisito de caída de 3 dB deja fuera lo que ya estaba encharcado
   en la escena «antes». En el Chocó el agua total da F1 de 0,85–0,89, pero la nueva casi no se ve
   porque la escena «antes» ya estaba inundada.
-- Para recalibrar con otra delineación, correr el script con las variables del encabezado.
+- UNOSAT marca sus dos capas con confianza «Uncertain», «posible suelo saturado» y «sin validar en
+  campo». Son la mejor referencia que hay para ese evento, pero no son una verdad de campo.
+- El orden de las teselas no cambia las métricas (se suman).
+
+## Reproducirlo (en cualquier PC)
+
+Hace falta Docker, y Python con geopandas solo para el primer paso.
+
+```sh
+python scripts/preparar_calibracion.py cal/   # baja EMS y UNOSAT (~150 MB) y arma obs/aoi/teselas en cal/
+sh scripts/calibrar_todo.sh                   # las 5 comparaciones con ghcr.io/geoai-latam/imagery-mcp:main
+```
+
+- **Teselas:** `docs/calibracion/teselas_*.json` son las que se usaron. `preparar_calibracion.py` debe
+  producir las mismas (en el Chocó, en otro orden).
+- **Tiempo:** unos 10 minutos. Lee Sentinel‑1 de Planetary Computer y el DEM, así que necesita internet.
+- **Variaciones esperables:** si Planetary Computer reprocesa escenas, las cifras pueden moverse unas
+  centésimas.
+- **Recalibrar con otra delineación:** `scripts/calibrar_inundacion.py` con las variables de su
+  encabezado.
 
 ## Licencias de las referencias
 
 - Copernicus EMS: uso libre con atribución «© Copernicus Emergency Management Service (EMSR865)».
 - UNOSAT: CC BY-SA, «UNITAR-UNOSAT, FL20241112COL».
 
-Los datos no se versionan; se bajan de las páginas de cada activación.
+Por las licencias y el tamaño, las delineaciones no se versionan: las baja `preparar_calibracion.py`.
