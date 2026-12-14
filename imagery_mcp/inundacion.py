@@ -2,8 +2,8 @@
 evento, a través de las nubes. Es el método de los servicios de emergencia (UN-SPIDER, Copernicus EMS):
 
 1. par de la MISMA órbita relativa y dirección (misma geometría de vista; si no, el cambio es de ángulo);
-2. agua = VV bajo un umbral: el de Otsu sobre la escena DESPUÉS (separa los dos modos agua/tierra) o el
-   que pida el agente; se declara cuál fue;
+2. agua = VV bajo un umbral: −15 dB, calibrado contra delineaciones oficiales (ver UMBRAL_CALIBRADO), o el
+   que pida el agente; se declara cuál fue y cuánto daba Otsu en la escena;
 3. inundación NUEVA = agua después, VV bajó más de 3 dB y no era agua antes; agua permanente = agua en
    las dos; se retiró = agua solo antes;
 4. se descartan laderas > 5° (sombra de radar, que también da VV bajo) con el DEM Copernicus.
@@ -29,8 +29,13 @@ PENDIENTE_MAX = 5.0
 HAND_MAX = 15.0
 MAX_PX = 1500   # ~17 m en un área de 25 km: deja usar las overviews del COG (a 10 m nativos no cabía en 180 s)
 UMBRAL_RANGO = (-26.0, -12.0)   # donde puede caer un umbral de agua en VV (literatura: −15 a −20 dB)
-UMBRAL_LITERATURA = -18.0
-UMBRALES_SENSIBILIDAD = (-15.0, -18.0)   # dentro del rango de la literatura
+#: Calibrado 2026-12-13 contra 5 delineaciones oficiales, con el mismo método (docs/CALIBRACION_INUNDACION.md):
+#: Copernicus EMS EMSR865 (Sinú, Sentinel-1 del 02, 08 y 14-feb-2026, dos órbitas) y UNOSAT FL20241112COL
+#: (Bojayá y Riosucio, TerraSAR-X del 17-nov-2024). −15 dB tuvo el mejor PEOR caso (F1 ≥ 0,61 en inundación
+#: nueva; ≥ 0,85 en agua total). La regla anterior (Otsu y, fuera de (−26, −12), −18) bajaba a F1 0,31 y 0,50:
+#: en el Sinú (02-feb) Otsu salió del rango en 7 de 8 teselas y el −18 veía 1 de cada 6 ha inundadas.
+UMBRAL_CALIBRADO = -15.0
+UMBRALES_SENSIBILIDAD = (-14.0, -17.0)   # los vecinos con F1 parecido en la calibración: el rango honesto
 #: categorías → índice de color de tab10 (0 azul, 2 verde, 3 rojo)
 PERMANENTE, RETIRADA, NUEVA = 0, 2, 3
 REFERENCIA = "UN-SPIDER Recommended Practice: Flood Mapping with Sentinel-1 (log-ratio + Otsu)"
@@ -212,22 +217,19 @@ def otsu(valores: np.ndarray, rango: tuple[float, float] = (-30.0, 0.0), cubos: 
 
 
 def _umbral(despues: np.ndarray, pedido: float | None) -> tuple[float, str]:
-    """El umbral de agua y por qué ese: el pedido; el de Otsu si la escena separa agua y tierra; si no
-    (Otsu cae fuera del rango plausible: poca agua o ninguna), el centro de la literatura, dicho."""
+    """El umbral de agua y por qué ese: el pedido, o el calibrado. Otsu se informa (`otsu_db`) pero no decide:
+    en la calibración rindió peor que −15 dB en las 5 comparaciones (y en Riosucio, F1 0,38)."""
     if pedido is not None:
         return float(pedido), "el pedido"
-    t = otsu(despues)
-    if UMBRAL_RANGO[0] < t < UMBRAL_RANGO[1]:
-        return t, "Otsu sobre la escena después"
-    return UMBRAL_LITERATURA, (f"Otsu dio {t:.1f} dB, fuera de lo plausible (la escena no separa agua y tierra: "
-                               f"poca agua o ninguna); se usó {UMBRAL_LITERATURA:g} dB, centro de la literatura")
+    return UMBRAL_CALIBRADO, (f"{UMBRAL_CALIBRADO:g} dB, calibrado contra Copernicus EMS (EMSR865) y UNOSAT "
+                              "(FL20241112COL): el umbral con el mejor peor caso en 5 escenas oficiales")
 
 
 def _sensibilidad(a: np.ndarray, d: np.ndarray, umbral: float, pend: np.ndarray, alto: np.ndarray | None,
                   dentro: np.ndarray, ha: float) -> list[dict]:
-    """Las mismas ha con otros umbrales de la literatura: la cifra depende mucho del umbral (San Jacinto del
-    Cauca 2021: 7.460 ha nuevas con Otsu −12,1 dB, 4.455 con −15 y 2.217 con −18) y no hay verdad oficial
-    por municipio con qué fijarlo; se entrega el rango en vez de una precisión que no existe."""
+    """Las mismas ha con los umbrales vecinos: la cifra depende del umbral (San Jacinto del Cauca 2021: 7.460 ha
+    nuevas con −12,1 dB, 4.455 con −15 y 2.217 con −18). −15 está calibrado (UMBRAL_CALIBRADO), pero con un
+    solo evento por sensor; se entrega el rango en vez de una precisión que no existe."""
     out = []
     for u in UMBRALES_SENSIBILIDAD:
         if abs(u - umbral) < 0.5:
@@ -297,8 +299,9 @@ def run_flood(aoi_geojson: dict, limits: Any, *, event_date: str, days_before: i
         "orbita": {"relativa": antes[0]["orbita"][0], "direccion": antes[0]["orbita"][1]},
         "cobertura_huella_pct": round(100 * min(1.0, sum(e.get("cobertura", 1.0) for e in despues)), 1),
         "umbral_agua_db": round(umbral, 2), "criterio_umbral": criterio, "ha": contar,
+        "otsu_db": round(otsu(d.data), 2),   # dato, no decide: ver UMBRAL_CALIBRADO
         "sensibilidad_al_umbral": _sensibilidad(a.data, d.data, umbral, pend, alto, dentro, ha),
-        "sensibilidad_significa": "las mismas cuentas con otros umbrales plausibles (−15 a −18 dB en la literatura): "
+        "sensibilidad_significa": "las mismas cuentas con los umbrales vecinos (−14 y −17 dB, F1 parecido en la calibración): "
                                   "si cambian mucho, la cifra es un RANGO, no un valor exacto; dilo así",
         "px_validos_pct": round(100.0 * int((np.isfinite(a.data) & np.isfinite(d.data) & dentro).sum()) / n, 1),
         "px_ladera_descartados_pct": round(100.0 * int(((np.nan_to_num(pend) > PENDIENTE_MAX) & dentro).sum()) / n, 1),

@@ -57,10 +57,16 @@ def test_prefiere_la_orbita_que_cubre_el_area():
     assert inundacion._cobertura(rombo, (-1, -1, 1, 1)) == pytest.approx(0.5, abs=0.05)   # la caja diría 100 %
 
 
-def test_sin_agua_no_se_inventa_un_umbral():
+def test_el_umbral_por_defecto_es_el_calibrado_haya_o_no_agua():
+    """Calibración 2026-12-13 (docs/CALIBRACION_INUNDACION.md): Otsu salía del rango en escenas con
+    inundación real (Sinú) y el respaldo de −18 veía 1 de cada 6 ha. −15 dB, el mejor peor caso en 5 escenas."""
     tierra = np.random.default_rng(3).normal(-8, 2, (50, 50))   # ningún modo de agua
-    umbral, criterio = inundacion._umbral(tierra, None)
-    assert umbral == inundacion.UMBRAL_LITERATURA and "fuera de lo plausible" in criterio
+    agua = np.concatenate([np.random.default_rng(1).normal(-22, 1.5, 300), tierra.ravel()])
+    for escena in (tierra, agua):
+        umbral, criterio = inundacion._umbral(escena, None)
+        assert umbral == inundacion.UMBRAL_CALIBRADO == -15.0
+        assert "Copernicus" in criterio and "UNOSAT" in criterio
+    assert inundacion._umbral(tierra, -20.0) == (-20.0, "el pedido")
 
 
 def test_otsu_separa_agua_de_tierra():
@@ -99,7 +105,8 @@ def test_hectareas_por_categoria(radar):
     r = inundacion.run_flood(AOI, Limits(), event_date="2021-08-27")
     assert r["ha"] == pytest.approx({"inundacion_nueva": 3.0, "agua_permanente": 2.0, "agua_que_se_retiro": 1.0},
                                     abs=0.05)
-    assert r["criterio_umbral"].startswith("Otsu") and -26 <= r["umbral_agua_db"] <= -12
+    assert r["umbral_agua_db"] == -15.0 and "calibrado" in r["criterio_umbral"]
+    assert -26 <= r["otsu_db"] <= -12   # Otsu se informa, no decide
     assert r["px_ladera_descartados_pct"] > 0 and r["orbita"]["relativa"] == 150
     assert r["px_altos_sobre_cauce_descartados_pct"] == pytest.approx(100 * 15 / 1600, abs=0.1)
     assert "HAND" in r["metodo"]
@@ -173,10 +180,10 @@ def test_se_mide_el_poligono_no_su_recuadro(radar):
 
 
 def test_entrega_la_sensibilidad_al_umbral(radar):
-    """La cifra puede triplicarse según el umbral: se entrega el rango con −15 y −18 dB."""
+    """La cifra cambia con el umbral: se entrega el rango con los vecinos del calibrado (−14 y −17 dB)."""
     r = inundacion.run_flood(AOI, Limits(), event_date="2021-08-27")
     s = r["sensibilidad_al_umbral"]
-    assert {x["umbral_agua_db"] for x in s} <= {-15.0, -18.0} and s
+    assert {x["umbral_agua_db"] for x in s} == {-14.0, -17.0}
     assert all(abs(x["umbral_agua_db"] - r["umbral_agua_db"]) >= 0.5 for x in s)
     assert all(x["inundacion_nueva_ha"] >= 0 and x["agua_permanente_ha"] >= 0 for x in s)
     assert "RANGO" in r["sensibilidad_significa"]
@@ -188,4 +195,4 @@ def test_un_umbral_mas_bajo_nunca_da_mas_agua():
     pend = np.zeros_like(a)
     dentro = np.ones(a.shape, bool)
     s = inundacion._sensibilidad(a, d, -12.0, pend, None, dentro, 1.0)
-    assert s[0]["agua_permanente_ha"] >= s[1]["agua_permanente_ha"]   # −15 ≥ −18
+    assert s[0]["agua_permanente_ha"] >= s[1]["agua_permanente_ha"]   # −14 ≥ −17
