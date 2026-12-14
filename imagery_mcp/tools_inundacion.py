@@ -34,7 +34,7 @@ def registrar(mcp, wrap, limits) -> None:
     def imagery_flood_sar(aoi_geojson: dict, event_date: str, days_before: int = 30, days_after: int = 15,
                           water_threshold_db: float | None = None) -> dict[str, Any]:
         """¿QUÉ SE INUNDÓ? Con radar Sentinel-1 (ve a través de las nubes y de noche): par de la misma órbita
-        antes y después de `event_date`, agua por umbral en VV (Otsu, o `water_threshold_db`) y caída > 3 dB,
+        antes y después de `event_date`, agua por umbral en VV (−15 dB calibrado con Copernicus EMS y UNOSAT, o `water_threshold_db`) y caída > 3 dB,
         laderas > 5° y terreno a más de 15 m sobre su cauce (HAND) descartados con el DEM. Devuelve las HECTÁREAS de inundación nueva, agua permanente y
         agua que se retiró, el umbral usado y una capa (rojo = inundación nueva, azul = permanente, verde =
         se retiró). No ve agua bajo bosque cerrado ni entre edificios."""
