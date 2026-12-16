@@ -13,6 +13,8 @@ from imagery_mcp.aoi import aoi_bbox, check_lado
 
 #: categorías del mapa → índice de color tab10 (2 verde, 1 naranja, 3 rojo)
 BOSQUE_SIN_PERDIDA, PERDIDA_FUERA_DE_JRC, PERDIDA_EN_BOSQUE = 2, 1, 3
+#: un píxel de Hansen y de TMF (30 m) en hectáreas: la escala a la que esas fuentes resuelven
+HA_PIXEL_HANSEN = 0.09
 
 
 def _eng():
@@ -79,7 +81,21 @@ def _resumen_jrc(c: dict, dentro: np.ndarray, ha_px: np.ndarray, hansen: dict | 
         res["perdida_hansen_despues_del_corte_en_este_bosque_ha_por_anio"] = _por_anio(anio, jrc, ha_px, corte + 1)
         res["acuerdo_con_hansen"] = {"bosque_en_ambas_ha": _ha(jrc & b_h, ha_px),
                                      "solo_jrc_ha": _ha(jrc & ~b_h, ha_px), "solo_hansen_ha": _ha(~jrc & b_h & dentro, ha_px)}
+        if c.get("tmf_defo") is not None:
+            res["perdida_despues_del_corte_en_este_bosque_segun_fuentes"] = _acuerdo_perdida(
+                jrc & (anio > corte), jrc & (c["tmf_defo"].astype(int) > corte), ha_px)
     return res, jrc
+
+
+def _acuerdo_perdida(h_post: np.ndarray, t_post: np.ndarray, ha_px: np.ndarray) -> dict:
+    """¿Cuánta de la pérdida posterior dentro del bosque JRC la ven las DOS fuentes y cuánta una sola? Piloto
+    de 30 predios: Puerto Wilches traía 0,14 ha de Hansen dentro del bosque JRC (≈ 1,5 píxeles de 30 m) y 0
+    de TMF, y la validación con imágenes dio renovación de palma, no deforestación. Son hechos: no deciden."""
+    solo_h = _ha(h_post & ~t_post, ha_px)
+    return {"hansen_y_tmf_ha": _ha(h_post & t_post, ha_px), "solo_hansen_ha": solo_h,
+            "solo_tmf_ha": _ha(t_post & ~h_post, ha_px),
+            "hansen_en_pixeles_de_30m": round(_ha(h_post, ha_px) / HA_PIXEL_HANSEN, 1),
+            "tmf_en_pixeles_de_30m": round(_ha(t_post, ha_px) / HA_PIXEL_HANSEN, 1)}
 
 
 def _mapa(dentro: np.ndarray, jrc: Any, hansen: dict | None, corte: int) -> np.ndarray:

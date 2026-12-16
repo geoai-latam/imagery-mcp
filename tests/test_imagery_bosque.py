@@ -149,3 +149,17 @@ def test_la_perdida_que_cuenta_para_la_eudr_es_la_de_dentro_del_bosque_jrc(falso
     assert j["deforestacion_tmf_despues_del_corte_en_este_bosque_ha_por_anio"] == {"2022": pytest.approx(20 * px, rel=0.01)}
     filas = {f["indicador"]: f["ha"] for f in tools_bosque._filas(r)}
     assert filas["pérdida Hansen después del corte DENTRO de ese bosque"] == pytest.approx(20 * px, abs=0.01)
+
+
+def test_dice_cuanta_perdida_ven_las_dos_fuentes_y_cuanta_una_sola(falso):
+    """Piloto, Puerto Wilches: 0,14 ha de Hansen dentro del bosque JRC y 0 de TMF resultó renovación de
+    palma. El agente necesita el acuerdo entre fuentes y la escala (píxeles de 30 m), no un veredicto."""
+    falso["perdida"][5, :3] = 24          # 3 celdas de 10 m más: solo Hansen, en 2024
+    r = bosque_chequeo.run_forest_check(caja(-74.0, 3.9967, -73.9967, 4.0), Limits())
+    px = bosque.ha_por_pixel(falso["transform"], 1)[0, 0]
+    a = r["jrc_gfc2020"]["perdida_despues_del_corte_en_este_bosque_segun_fuentes"]
+    assert a["hansen_y_tmf_ha"] == pytest.approx(20 * px, rel=0.01)      # 2022: fila 1, las dos fuentes
+    assert a["solo_hansen_ha"] == pytest.approx(3 * px, abs=0.006) and a["solo_tmf_ha"] == 0
+    assert a["hansen_en_pixeles_de_30m"] == pytest.approx(23 * px / bosque_chequeo.HA_PIXEL_HANSEN, abs=0.1)
+    filas = {f["indicador"]: f["ha"] for f in tools_bosque._filas(r)}
+    assert filas["pérdida después del corte DENTRO de ese bosque que ven Hansen Y TMF"] == pytest.approx(20 * px, abs=0.01)
