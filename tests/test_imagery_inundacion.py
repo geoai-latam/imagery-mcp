@@ -117,6 +117,7 @@ def test_hectareas_por_categoria(radar):
 def test_umbral_pedido_y_fecha_invalida(radar):
     r = inundacion.run_flood(AOI, Limits(), event_date="2021-08-27", water_threshold_db=-25.0)
     assert r["ha"]["inundacion_nueva"] == 0.0 and r["criterio_umbral"] == "el pedido"
+    assert r["precision_medida"] is None   # la medida es del umbral calibrado, no de otro
     with pytest.raises(engine.ImageryError, match="fecha"):
         inundacion.run_flood(AOI, Limits(), event_date="27/08/2021")
 
@@ -196,3 +197,12 @@ def test_un_umbral_mas_bajo_nunca_da_mas_agua():
     dentro = np.ones(a.shape, bool)
     s = inundacion._sensibilidad(a, d, -12.0, pend, None, dentro, 1.0)
     assert s[0]["agua_permanente_ha"] >= s[1]["agua_permanente_ha"]   # −14 ≥ −17
+
+
+def test_pedir_el_umbral_calibrado_no_pierde_su_calibracion(radar):
+    """gpt-5.4-mini pasó water_threshold_db=-15 explícito y la respuesta perdió de dónde sale ese umbral."""
+    r = inundacion.run_flood(AOI, Limits(), event_date="2021-08-27", water_threshold_db=-15)
+    assert "calibrado" in r["criterio_umbral"]
+    m = r["precision_medida"]
+    assert m["peor_f1"] == min(e["f1"] for e in m["escenas"]) and len(m["escenas"]) == 5
+    assert "EMSR865" in m["referencias"] and "FL20241112COL" in m["referencias"]

@@ -219,10 +219,25 @@ def otsu(valores: np.ndarray, rango: tuple[float, float] = (-30.0, 0.0), cubos: 
 def _umbral(despues: np.ndarray, pedido: float | None) -> tuple[float, str]:
     """El umbral de agua y por qué ese: el pedido, o el calibrado. Otsu se informa (`otsu_db`) pero no decide:
     en la calibración rindió peor que −15 dB en las 5 comparaciones (y en Riosucio, F1 0,38)."""
-    if pedido is not None:
+    if pedido is not None and float(pedido) != UMBRAL_CALIBRADO:
         return float(pedido), "el pedido"
     return UMBRAL_CALIBRADO, (f"{UMBRAL_CALIBRADO:g} dB, calibrado contra Copernicus EMS (EMSR865) y UNOSAT "
                               "(FL20241112COL): el umbral con el mejor peor caso en 5 escenas oficiales")
+
+
+#: la precisión MEDIDA del umbral calibrado (docs/CALIBRACION_INUNDACION.md): F1, precisión y recall contra
+#: delineaciones oficiales. Solo vale para −15 dB; con otro umbral la tool no la entrega
+PRECISION_MEDIDA = {
+    "referencias": "Copernicus EMS EMSR865 (Sinú, Córdoba, feb-2026; inundación nueva) y UNOSAT FL20241112COL "
+                   "(Bojayá y Riosucio, Chocó, nov-2024; TanDEM-X)",
+    "escenas": [{"escena": e, "f1": f, "precision": p, "recall": r} for e, f, p, r in (
+        ("Sinú 02-feb-2026", 0.66, 0.85, 0.54), ("Sinú 08-feb-2026", 0.62, 0.73, 0.53),
+        ("Sinú 14-feb-2026", 0.64, 0.59, 0.70), ("Bojayá nov-2024", 0.85, 0.93, 0.77),
+        ("Riosucio nov-2024", 0.89, 0.98, 0.82))],
+    "peor_f1": 0.62, "media_f1": 0.73,
+    "limites": "dos eventos en llanuras del Caribe y el Pacífico; sin probar en Orinoquía, zonas urbanas ni "
+               "arrozales; las referencias tampoco son verdad de campo",
+}
 
 
 def _sensibilidad(a: np.ndarray, d: np.ndarray, umbral: float, pend: np.ndarray, alto: np.ndarray | None,
@@ -299,6 +314,7 @@ def run_flood(aoi_geojson: dict, limits: Any, *, event_date: str, days_before: i
         "orbita": {"relativa": antes[0]["orbita"][0], "direccion": antes[0]["orbita"][1]},
         "cobertura_huella_pct": round(100 * min(1.0, sum(e.get("cobertura", 1.0) for e in despues)), 1),
         "umbral_agua_db": round(umbral, 2), "criterio_umbral": criterio, "ha": contar,
+        "precision_medida": PRECISION_MEDIDA if umbral == UMBRAL_CALIBRADO else None,
         "otsu_db": round(otsu(d.data), 2),   # dato, no decide: ver UMBRAL_CALIBRADO
         "sensibilidad_al_umbral": _sensibilidad(a.data, d.data, umbral, pend, alto, dentro, ha),
         "sensibilidad_significa": "las mismas cuentas con los umbrales vecinos (−14 y −17 dB, F1 parecido en la calibración): "
