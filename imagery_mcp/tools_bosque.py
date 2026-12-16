@@ -22,6 +22,10 @@ def _filas(r: dict) -> list[dict]:
             if por_anio is not None:
                 filas.append({"fuente": "JRC GFC2020 × " + clave.split("_")[1].upper(), "indicador": indicador,
                               "ha": round(sum(por_anio.values()), 2)})
+        a = j.get("perdida_despues_del_corte_en_este_bosque_segun_fuentes")
+        if a is not None:
+            filas.append({"fuente": "JRC GFC2020 × HANSEN × TMF", "ha": a["hansen_y_tmf_ha"],
+                          "indicador": "pérdida después del corte DENTRO de ese bosque que ven Hansen Y TMF"})
     h = r.get("hansen")
     if h:
         filas.append({"fuente": f"Hansen (dosel ≥ {h['umbral_dosel_pct']} %)", "indicador": "bosque al corte",
@@ -64,7 +68,8 @@ def registrar(mcp, wrap, limits) -> None:
         `tree_cover_threshold`, 10 % = definición FAO) y JRC TMF (bosque húmedo tropical, deforestación y
         degradación por año). Devuelve hectáreas por fuente, pérdida por año después del corte, la pérdida DENTRO del
         bosque JRC 2020 (la cifra relevante para la EUDR: Hansen solo confunde palma o café con sombrío con
-        bosque), acuerdo JRC–Hansen, fuentes y licencias, y un mapa. Son HECHOS: no dice si se cumple la EUDR; las alertas en
+        bosque), cuánta de esa pérdida ven las DOS fuentes (Hansen y TMF) y cuánta una sola, con su tamaño en píxeles
+        de 30 m (la escala de esas fuentes), acuerdo JRC–Hansen, fuentes y licencias, y un mapa. Son HECHOS: no dice si se cumple la EUDR; las alertas en
         curso (GLAD/RADD/GFW) están en Terrnova."""
         return resultado(wrap(run_forest_check, aoi_geojson, limits, cutoff_date=cutoff_date,
                               tree_cover_threshold=int(tree_cover_threshold)))
