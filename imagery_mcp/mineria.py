@@ -28,6 +28,8 @@ from imagery_mcp.embeddings_ops import _capa, _mascara
 SUELO_DESNUDO, AGUA, CONSTRUIDO = 60, 80, 50
 RADIO_ENTORNO_M = 500
 MAX_PARCHES = 15
+#: parches que salen como POLÍGONOS por grupo (la lista de hechos sigue con MAX_PARCHES)
+MAX_POLIGONOS = 40
 GSW = ("https://storage.googleapis.com/global-surface-water/downloads2021/occurrence/"
        "occurrence_{tesela}v1_4_2021.tif")
 #: categorías del mapa → índice tab10 (3 rojo, 0 azul, 1 naranja, 4 morado)
@@ -172,6 +174,24 @@ def _parecido(example: dict | None, b: Any, dentro: np.ndarray, umbral: float | 
                       "p10 de la similitud del propio ejemplo", "ha": round(float(parecido.sum()) * emb_mod.ha_px(b), 2)}
 
 
+def _capa(indicio: np.ndarray, en_cauce: np.ndarray, a: Any, cambio: np.ndarray, wc: np.ndarray,
+          ha: float) -> tuple[list[dict], list[dict], dict, str]:
+    """Los parches de cada grupo (los de la lista de hechos, recortada) y la capa de polígonos con los
+    MAX_POLIGONOS mayores por grupo, más qué significa: cuánto del indicio cubre. Río Quito 2026-12-17: sin
+    esas cifras, el agente tomó la suma de los polígonos (191 ha) por el total (≈375 ha)."""
+    fuera = parches(indicio, a, cambio, max_n=MAX_POLIGONOS, wc=wc)
+    dentro_cauce = parches(en_cauce, a, cambio, max_n=MAX_POLIGONOS)
+    en_capa = [round(sum(p["ha"] for p in g), 2) for g in (fuera, dentro_cauce)]
+    total = [round(float(m.sum()) * ha, 2) for m in (indicio, en_cauce)]
+    capa = poligonos(fuera_de_cauce=fuera, en_cauce=dentro_cauce)
+    significa = (f"los {len(capa['features'])} parches mayores como polígonos (hasta {MAX_POLIGONOS} por grupo): "
+                 "crúzalos con la ANM, la ANT o licencias para medir cuánto cae dentro o fuera. Los polígonos NO son "
+                 f"todo el indicio: suman {en_capa[0]} de {total[0]} ha fuera de cauce y {en_capa[1]} de {total[1]} "
+                 "ha en cauce; el resto (parches chicos) está solo en el ráster. Un cruce sobre los polígonos es un "
+                 "mínimo, no el total")
+    return fuera[:MAX_PARCHES], dentro_cauce[:10], capa, significa
+
+
 def run_mining_signals(aoi_geojson: dict, limits: Any, *, year_a: int = 2018, year_b: int = 2024,
                        change_threshold: float = 0.3, example_geojson: dict | None = None,
                        similarity_threshold: float | None = None) -> dict:
@@ -198,8 +218,7 @@ def run_mining_signals(aoi_geojson: dict, limits: Any, *, year_a: int = 2018, ye
     mapa[fuerte] = CAMBIO_OTRO
     mapa[en_cauce] = EN_CAUCE
     mapa[indicio] = CAMBIO_A_DESNUDO_O_AGUA
-    fuera, dentro_cauce = parches(indicio, a, cambio, wc=wc), parches(en_cauce, a, cambio, max_n=10)
-    capa_parches = poligonos(fuera_de_cauce=fuera, en_cauce=dentro_cauce)
+    fuera, dentro_cauce, capa_parches, capa_significa = _capa(indicio, en_cauce, a, cambio, wc, ha)
     clases = {capas_globales.CLASES.get(int(c), (str(c),))[0]: round(float((fuerte & (wc == c)).sum()) * ha, 2)
               for c in np.unique(wc[fuerte]) if c}
     return {
@@ -215,10 +234,7 @@ def run_mining_signals(aoi_geojson: dict, limits: Any, *, year_a: int = 2018, ye
         "en_cauce_historico_ha": round(float(en_cauce.sum()) * ha, 2),
         "parches_en_cauce": dentro_cauce,
         "parches_geojson": capa_parches,
-        "parches_geojson_significa": f"los {len(capa_parches['features'])} parches mayores como polígonos (hasta "
-                                     f"{MAX_PARCHES} fuera de cauce y 10 en cauce): crúzalos con la ANM, la ANT o "
-                                     "licencias para medir cuánto cae dentro o fuera; el resto del indicio está "
-                                     "solo en el ráster",
+        "parches_geojson_significa": capa_significa,
         "en_cauce_significa": "el píxel fue agua alguna vez entre 1984 y 2021: puede ser el río moviendo sus barras "
                               "O minería aluvial en el cauce; mira imagery_preview y cruza con la ANM",
         "parecido_al_ejemplo": info_parecido,
