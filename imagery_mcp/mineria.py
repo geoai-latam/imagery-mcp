@@ -121,6 +121,7 @@ def parches(mascara: np.ndarray, emb: Any, cambio: np.ndarray, max_n: int = MAX_
     con `wc`, el % construido a 500 m (entorno urbano)."""
     from rasterio.features import rasterize, shapes
     from rasterio.warp import transform as reproyectar
+    from rasterio.warp import transform_geom
 
     cand = []
     for geom, _ in shapes(mascara.astype("uint8"), mask=mascara, transform=emb.transform, connectivity=8):
@@ -137,8 +138,23 @@ def parches(mascara: np.ndarray, emb: Any, cambio: np.ndarray, max_n: int = MAX_
              "cambio_medio": round(float(np.nanmean(cambio[dentro])), 3)}
         if wc is not None:
             p["construido_500m_pct"] = construido_cerca(wc, emb, cx, cy)
+        p["_geom"] = transform_geom(emb.crs, "EPSG:4326", geom, precision=6)
         out.append(p)
     return out
+
+
+def poligonos(**grupos: list[dict]) -> dict:
+    """Los parches como polígonos (EPSG:4326) con sus cifras y su grupo («fuera_de_cauce», «en_cauce»):
+    una capa VECTORIAL para cruzarla con títulos y solicitudes de la ANM, territorios colectivos o
+    licencias. Piloto 2026-12-16 (Río Quito): solo con centroides el agente no podía medir cuánta minería
+    detectada cae fuera de un título. Quita `_geom` de cada parche."""
+    feats = []
+    for grupo, lista in grupos.items():
+        for i, p in enumerate(lista, 1):
+            props = {k: v for k, v in p.items() if not k.startswith("_")}
+            feats.append({"type": "Feature", "geometry": p.pop("_geom"),
+                          "properties": {"parche": f"{grupo}-{i}", "grupo": grupo, **props}})
+    return {"type": "FeatureCollection", "features": feats}
 
 
 def _parecido(example: dict | None, b: Any, dentro: np.ndarray, umbral: float | None) -> tuple[Any, dict | None]:
@@ -182,6 +198,8 @@ def run_mining_signals(aoi_geojson: dict, limits: Any, *, year_a: int = 2018, ye
     mapa[fuerte] = CAMBIO_OTRO
     mapa[en_cauce] = EN_CAUCE
     mapa[indicio] = CAMBIO_A_DESNUDO_O_AGUA
+    fuera, dentro_cauce = parches(indicio, a, cambio, wc=wc), parches(en_cauce, a, cambio, max_n=10)
+    capa_parches = poligonos(fuera_de_cauce=fuera, en_cauce=dentro_cauce)
     clases = {capas_globales.CLASES.get(int(c), (str(c),))[0]: round(float((fuerte & (wc == c)).sum()) * ha, 2)
               for c in np.unique(wc[fuerte]) if c}
     return {
@@ -189,13 +207,18 @@ def run_mining_signals(aoi_geojson: dict, limits: Any, *, year_a: int = 2018, ye
         "cambio_fuerte_ha": round(float(fuerte.sum()) * ha, 2),
         "cambio_fuerte_por_cobertura_2021_ha": dict(sorted(clases.items(), key=lambda kv: -kv[1])),
         "indicio_fuera_de_cauce_ha": round(float(indicio.sum()) * ha, 2),
-        "parches": parches(indicio, a, cambio, wc=wc),
+        "parches": fuera,
         "construido_500m_pct_significa": "% de WorldCover 2021 «construido» a 500 m del parche. En una muestra "
                                          "etiquetada (16 parches) las minas tuvieron ≤4 % y las obras urbanas "
                                          "(bodegas, urbanizaciones) ≥29 %: si es alto, mira imagery_preview antes de "
                                          "llamarlo minería",
         "en_cauce_historico_ha": round(float(en_cauce.sum()) * ha, 2),
-        "parches_en_cauce": parches(en_cauce, a, cambio, max_n=10),
+        "parches_en_cauce": dentro_cauce,
+        "parches_geojson": capa_parches,
+        "parches_geojson_significa": f"los {len(capa_parches['features'])} parches mayores como polígonos (hasta "
+                                     f"{MAX_PARCHES} fuera de cauce y 10 en cauce): crúzalos con la ANM, la ANT o "
+                                     "licencias para medir cuánto cae dentro o fuera; el resto del indicio está "
+                                     "solo en el ráster",
         "en_cauce_significa": "el píxel fue agua alguna vez entre 1984 y 2021: puede ser el río moviendo sus barras "
                               "O minería aluvial en el cauce; mira imagery_preview y cruza con la ANM",
         "parecido_al_ejemplo": info_parecido,
