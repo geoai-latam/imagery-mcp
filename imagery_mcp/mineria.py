@@ -174,8 +174,8 @@ def _parecido(example: dict | None, b: Any, dentro: np.ndarray, umbral: float | 
                       "p10 de la similitud del propio ejemplo", "ha": round(float(parecido.sum()) * emb_mod.ha_px(b), 2)}
 
 
-def _capa(indicio: np.ndarray, en_cauce: np.ndarray, a: Any, cambio: np.ndarray, wc: np.ndarray,
-          ha: float) -> tuple[list[dict], list[dict], dict, str]:
+def _parches_y_capa(indicio: np.ndarray, en_cauce: np.ndarray, a: Any, cambio: np.ndarray, wc: np.ndarray,
+                     ha: float) -> tuple[list[dict], list[dict], dict, str]:
     """Los parches de cada grupo (los de la lista de hechos, recortada) y la capa de polígonos con los
     MAX_POLIGONOS mayores por grupo, más qué significa: cuánto del indicio cubre. Río Quito 2026-12-17: sin
     esas cifras, el agente tomó la suma de los polígonos (191 ha) por el total (≈375 ha)."""
@@ -218,7 +218,7 @@ def run_mining_signals(aoi_geojson: dict, limits: Any, *, year_a: int = 2018, ye
     mapa[fuerte] = CAMBIO_OTRO
     mapa[en_cauce] = EN_CAUCE
     mapa[indicio] = CAMBIO_A_DESNUDO_O_AGUA
-    fuera, dentro_cauce, capa_parches, capa_significa = _capa(indicio, en_cauce, a, cambio, wc, ha)
+    fuera, dentro_cauce, capa_parches, capa_significa = _parches_y_capa(indicio, en_cauce, a, cambio, wc, ha)
     clases = {capas_globales.CLASES.get(int(c), (str(c),))[0]: round(float((fuerte & (wc == c)).sum()) * ha, 2)
               for c in np.unique(wc[fuerte]) if c}
     return {

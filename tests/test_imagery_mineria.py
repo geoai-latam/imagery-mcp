@@ -138,3 +138,5 @@ def test_los_parches_salen_como_poligonos_para_cruzar_con_la_anm(falso):
     geo = tools_mineria.resultado(r)
     assert [x["kind"] for x in geo["artifacts"]] == ["raster_tiles", "feature_collection", "table"]
     assert "parches_geojson" not in geo["facts"]          # la geometría va en la capa, no en los hechos
+    assert "NO son todo el indicio" in r["parches_geojson_significa"]  # Río Quito: 191 ≠ total
+
