@@ -15,7 +15,7 @@ from typing import Any
 
 import numpy as np
 
-from imagery_mcp import lienzo
+from imagery_mcp import lienzo, poligonos
 from imagery_mcp.aoi import aoi_bbox, check_aoi, dentro_del_aoi
 from imagery_mcp.lectura import leer_bandas
 
@@ -25,6 +25,8 @@ CLASES = (
     (0.27, "moderada-baja"), (0.44, "moderada-alta"), (0.66, "severidad alta"),
 )
 QUEMADO_DESDE = 0.1
+#: parches quemados que salen como polígonos: los mayores, sin el ruido de píxeles sueltos
+MAX_PARCHES, MIN_HA_PARCHE = 40, 1.0
 REFERENCIA = "Key & Benson (2006), FIREMON Landscape Assessment; RBR: Parks et al. (2014)"
 
 
@@ -115,6 +117,9 @@ def run_burn_severity(provider: Any, aoi_geojson: dict, limits: Any, *, event_da
     quemado = np.isfinite(dnbr) & (dnbr >= QUEMADO_DESDE)
     offset = _offset_fenologico(dnbr)
     ident = lienzo.guardar(dnbr, win_a.transform, win_a.crs)
+    capa = poligonos.parches(quemado, win_a.transform, win_a.crs, valores=dnbr, max_n=MAX_PARCHES,
+                             min_ha=MIN_HA_PARCHE)
+    resumen = capa.pop("resumen")
     return {
         "metodo": "dNBR = NBR(antes) − NBR(después), NBR = (nir − swir22)/(nir + swir22)", "referencia": REFERENCIA,
         "escena_antes": {"id": antes.id, "fecha": str(antes.datetime)[:10], "nubes_pct": round(antes.cloud_pct, 1)},
@@ -129,6 +134,12 @@ def run_burn_severity(provider: Any, aoi_geojson: dict, limits: Any, *, event_da
             float((np.isfinite(dnbr) & (dnbr - offset["dnbr"] >= QUEMADO_DESDE)).sum()) * ha_px, 2),
         "rbr_media_en_quemado": round(float(np.nanmean(rbr[quemado])), 4) if quemado.any() else None,
         "advertencia": "dNBR alto también sale en cosechas, deslizamientos o inundaciones: cruzar con focos de calor",
+        "parches_quemados_geojson": capa,
+        "parches_quemados": {**resumen, "min_ha": MIN_HA_PARCHE,
+                             "significa": "las áreas quemadas (dNBR ≥ umbral, sin offset) como polígonos, de mayor a "
+                                          "menor, con su dNBR medio (`media`): crúzalos con páramos, áreas protegidas o "
+                                          "predios para medir cuánto ardió dentro; los parches chicos solo están en el "
+                                          "ráster"},
         "raster": {"url_template": lienzo.url_teselas(ident, (-0.25, 0.9), "ylorrd"), "rescale": [-0.25, 0.9],
                    "colormap": "ylorrd", "bounds": eng._window_bounds4326(win_a, bbox)},
     }
