@@ -122,3 +122,21 @@ def test_construido_cerca_cuenta_en_el_circulo_y_sobre_lo_que_tiene_dato():
     wc[:, :20] = 0                                           # el oeste sin dato no diluye el %
     assert mineria.construido_cerca(wc, emb, cx, cy, radio_m=100) == 100.0
     assert mineria.construido_cerca(np.zeros_like(wc), emb, cx, cy) is None
+
+
+def test_los_parches_salen_como_poligonos_para_cruzar_con_la_anm(falso):
+    """Río Quito 2026-12-16: solo con centroides el agente no podía medir cuánta minería cae fuera de un título."""
+    from imagery_mcp import tools_mineria
+    r = mineria.run_mining_signals(caja(-75.0, 4.5, -74.9, 4.6), Limits())
+    fc = r["parches_geojson"]
+    assert len(fc["features"]) == 1 and "_geom" not in r["parches"][0]
+    f = fc["features"][0]
+    assert f["geometry"]["type"] == "Polygon" and f["properties"]["grupo"] == "fuera_de_cauce"
+    assert f["properties"]["ha"] == pytest.approx(1.0)
+    lon, lat = f["geometry"]["coordinates"][0][0]
+    assert -76 < lon < -74 and 4 < lat < 5                          # reproyectado de UTM a grados
+    geo = tools_mineria.resultado(r)
+    assert [x["kind"] for x in geo["artifacts"]] == ["raster_tiles", "feature_collection", "table"]
+    assert "parches_geojson" not in geo["facts"]          # la geometría va en la capa, no en los hechos
+    assert "NO son todo el indicio" in r["parches_geojson_significa"]  # Río Quito: 191 ≠ total
+
