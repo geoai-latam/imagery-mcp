@@ -13,7 +13,7 @@ import numpy as np
 import pytest
 
 rasterio = pytest.importorskip("rasterio")
-from imagery_mcp import auth, capas_globales, radar, tools_globales
+from imagery_mcp import auth, capas_globales, lienzo, radar, tools_globales
 from imagery_mcp.engine import ImageryError
 
 
@@ -64,6 +64,7 @@ def test_poblacion_suma_por_centro_de_pixel_sin_nodata(tmp_path, monkeypatch):
 
 
 def test_radar_agua_bajo_el_umbral_y_hechos_de_la_escena(tmp_path, monkeypatch):
+    monkeypatch.setattr(lienzo, "DIR", str(tmp_path / "lienzo"))
     vv = np.full((50, 50), 0.3, dtype="float32")   # −5,2 dB: ciudad/campo
     vv[:, :20] = 0.005                             # −23 dB: agua
     ruta = _tif(tmp_path / "vv.tif", vv, (-74.1, 4.6, -74.0, 4.7))
@@ -76,6 +77,18 @@ def test_radar_agua_bajo_el_umbral_y_hechos_de_la_escena(tmp_path, monkeypatch):
     assert h["superficie_lisa_pct"] == pytest.approx(40, abs=1) and h["umbral_agua_db"] == -18.0
     assert h["vv"]["p10_db"] < -18 < h["vv"]["p90_db"] and h["otras_fechas"] == ["2026-10-01"]
     assert "criterio" in h["nota"]  # el umbral se dice como criterio, no como dato
+    # y la escena se ve en el mapa (Lorica: sin imagen no había antes/después «a ojo»)
+    ras = h["raster"]
+    assert "rescale=-25,0&colormap=rgb" in ras["url_template"]
+    assert ras["bounds"] == pytest.approx([-74.1, 4.6, -74.0, 4.7], abs=1e-3)
+
+
+def test_la_tool_de_radar_entrega_la_imagen_como_capa(monkeypatch):
+    ras = {"url_template": "/tiles-res/x/{z}/{x}/{y}.png", "bounds": [0, 0, 1, 1], "se_ve": "VV en grises"}
+    monkeypatch.setattr(radar, "sar", lambda *a: {"fecha": "2026-02-08T23:15:35", "raster": dict(ras)})
+    r = tools_globales.sar(_caja(0, 0, 1, 1), "2026-02-01", "2026-02-10", -18.0)
+    capas = [o for o in r["artifacts"] if o["kind"] == "raster_tiles"]
+    assert capas and "2026-02-08" in capas[0]["name"] and "raster" not in r["facts"]
 
 
 def test_radar_sin_escenas_es_error_honesto(monkeypatch):
