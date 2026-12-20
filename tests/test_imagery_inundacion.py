@@ -178,6 +178,9 @@ def test_se_mide_el_poligono_no_su_recuadro(radar):
     # la inundación nueva (columnas 5–19) y el río (0–4) quedan en la mitad oeste: fuera del polígono
     assert r["ha"]["inundacion_nueva"] == 0.0 and r["ha"]["agua_permanente"] == 0.0
     assert r["ha"]["agua_que_se_retiro"] == pytest.approx(1.0, abs=0.05)   # la ciénaga (30–39) sí está dentro
+    # y lo DICE: el agente no se atrevía a atribuir las ha al municipio (Lorica, 2026-12-19)
+    assert "POLÍGONO" in r["medido_sobre"]
+    assert r["aoi_ha"] > 0
 
 
 def test_entrega_la_sensibilidad_al_umbral(radar):
