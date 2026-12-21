@@ -20,6 +20,10 @@ from imagery_mcp.lectura import cloud_mask_payload, elegir_escena, leer_bandas
 from imagery_mcp.tiles_render import _COMPOSITES
 
 MAX_LADO = 1024
+#: Lado mínimo del PNG: un lote de 10 ha a 10 m son ~30 px, que un modelo no alcanza a mirar. Se agranda
+#: por vecino más cercano (cada píxel queda como un cuadro: no se inventa detalle).
+MIN_LADO = 256
+_BORDE = (255, 255, 0)   # el borde del polígono, amarillo: no se confunde con agua, suelo ni vegetación
 _GRIS = 96   # lo enmascarado (nube, nodata) en el PNG: gris neutro, no negro ni blanco
 
 
@@ -106,6 +110,37 @@ def mejor_escena_local(provider: Any, el: Any, nombres: list[str], limits: Any) 
     return ordenadas[mejor], sondeo
 
 
+def agrandar_y_bordear(rgb: np.ndarray, valido: np.ndarray, aoi: dict, transform: Any, crs: Any,
+                       con_borde: bool, tope: int = MAX_LADO) -> tuple[np.ndarray, np.ndarray, int]:
+    """(rgb, valido, factor): agranda por vecino más cercano hasta MIN_LADO (sin pasar de `tope`, el
+    `max_px` pedido) y pinta el borde del polígono de 1 px en la rejilla agrandada, para que se vea qué
+    parte de la imagen es el lote."""
+    import math
+
+    from affine import Affine
+    from rasterio.features import rasterize
+    from rasterio.warp import transform_geom
+
+    from imagery_mcp.aoi import geometrias
+
+    alto, ancho = rgb.shape[1:]
+    k = max(1, min(math.ceil(min(MIN_LADO, tope) / max(alto, ancho)), tope // max(alto, ancho)))
+    if k > 1:
+        rgb, valido = rgb.repeat(k, axis=1).repeat(k, axis=2), valido.repeat(k, axis=0).repeat(k, axis=1)
+    if con_borde:
+        lineas = [{"type": "MultiLineString", "coordinates": g["coordinates"] if g["type"] == "Polygon"
+                   else [a for p in g["coordinates"] for a in p]}
+                  for g in geometrias(aoi) if g.get("type") in ("Polygon", "MultiPolygon")]
+        if lineas:
+            fino = transform * Affine.scale(1 / k)
+            borde = rasterize([transform_geom("EPSG:4326", crs, g) for g in lineas], out_shape=valido.shape,
+                              transform=fino, all_touched=True, dtype="uint8").astype(bool)
+            for i, c in enumerate(_BORDE):
+                rgb[i][borde] = c
+            valido = valido | borde
+    return rgb, valido, k
+
+
 def cuadro_si_es_punto(aoi: dict, radio_m: float) -> dict:
     """Un punto (o puntos) → el cuadro de `radio_m` alrededor: «mira 1 km alrededor de -76.528, 1.030» no
     necesitaba que el agente fabricara un polígono (el mini terminaba pidiendo marcar el mapa)."""
@@ -130,6 +165,7 @@ def run_preview(provider: Any, aoi_geojson: dict, limits: Any, *, product: str =
                 max_cloud_pct: float | None = None, collection: str | None = None, max_px: int = 512,
                 radius_m: float = 500.0) -> dict:
     eng = _eng()
+    es_punto = cuadro_si_es_punto(aoi_geojson, radius_m) is not aoi_geojson
     aoi_geojson = cuadro_si_es_punto(aoi_geojson, radius_m)
     lado = max(64, min(int(max_px), MAX_LADO))
     nombres = _bandas_de(product)
@@ -149,6 +185,9 @@ def run_preview(provider: Any, aoi_geojson: dict, limits: Any, *, product: str =
         valido &= valido_i
     if not valido.any():
         raise eng.ImageryError("la vista quedó vacía: todo el AOI está bajo nube o sin dato en esa escena")
+    pct_sin_dato = round(100.0 * float((~valido).mean()), 1)
+    rgb, valido, k = agrandar_y_bordear(rgb.astype("uint8"), valido, aoi_geojson, leidas.transform, leidas.crs,
+                                        con_borde=not es_punto, tope=lado)
     png = _png(rgb, valido)
     plano = eng.BandWindow(leidas.valores[nombres[0]], leidas.transform, leidas.crs, el.bbox)
     return {
@@ -156,9 +195,10 @@ def run_preview(provider: Any, aoi_geojson: dict, limits: Any, *, product: str =
         "producto": product, "pintura": pintura,
         "escena": eng.scene_payload(el.scene, el.bbox, el.contained),
         "pixeles": {"alto": int(rgb.shape[1]), "ancho": int(rgb.shape[2]),
-                    "metros_por_pixel": round(abs(leidas.transform.a), 1)},
+                    "metros_por_pixel": round(abs(leidas.transform.a), 1), "agrandada_x": k},
+        "borde_es": None if es_punto else "amarillo: el borde del polígono pedido",
         "cloud_mask": cloud_mask_payload(leidas.cloud_pct_masked),
-        "pct_px_sin_dato": round(100.0 * float((~valido).mean()), 1),
+        "pct_px_sin_dato": pct_sin_dato,
         "gris_es": "nube enmascarada o sin dato (no es suelo)",
         "escenas_probadas": sondeo or None,
         "bounds": eng._window_bounds4326(plano, el.bbox),

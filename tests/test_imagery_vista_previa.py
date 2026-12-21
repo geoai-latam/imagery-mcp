@@ -114,3 +114,25 @@ def test_un_punto_se_mira_en_su_cuadro():
 def test_preview_desde_un_punto(bandas):
     r = vista_previa.run_preview(_Proveedor(), {"type": "Point", "coordinates": [-74.095, 4.605]}, Limits(), max_px=64)
     assert r["png_b64"] and r["bounds"]
+
+
+def test_vista_chica_se_agranda_y_lleva_el_borde():
+    """Un lote de ~30 px se agranda a ≥ 256 px por vecino más cercano y su borde sale amarillo."""
+    import numpy as np
+    from affine import Affine
+
+    from imagery_mcp.vista_previa import MIN_LADO, agrandar_y_bordear
+
+    rgb = np.full((3, 30, 30), 50, dtype="uint8")
+    valido = np.ones((30, 30), dtype=bool)
+    tr = Affine(0.0001, 0, -74.0, 0, -0.0001, 5.0)   # 30 × 30 px de ~11 m
+    aoi = {"type": "Polygon", "coordinates": [[[-73.9995, 4.9995], [-73.9975, 4.9995], [-73.9975, 4.9975],
+                                               [-73.9995, 4.9975], [-73.9995, 4.9995]]]}
+    out, val, k = agrandar_y_bordear(rgb.copy(), valido, aoi, tr, "EPSG:4326", con_borde=True)
+    assert k == 9 and out.shape == (3, 270, 270) and max(out.shape[1:]) >= MIN_LADO
+    amarillo = (out[0] == 255) & (out[1] == 255) & (out[2] == 0)
+    assert 0 < amarillo.sum() < 0.1 * amarillo.size   # una línea, no un relleno
+    assert not amarillo[135, 135]                     # el centro del lote no se pinta
+    _, _, k2 = agrandar_y_bordear(np.zeros((3, 600, 400), "uint8"), np.ones((600, 400), bool), aoi, tr,
+                                  "EPSG:4326", con_borde=False)
+    assert k2 == 1
