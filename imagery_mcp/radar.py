@@ -14,7 +14,7 @@ from typing import Any
 
 import numpy as np
 
-from imagery_mcp.engine import _GDAL_ENV, ImageryError
+from imagery_mcp.engine import _GDAL_ENV, FuenteNoDisponible, ImageryError
 
 COLECCION = "sentinel-1-rtc"
 STAC = "https://planetarycomputer.microsoft.com/api/stac/v1/search"
@@ -74,7 +74,7 @@ def _leer_db(href: str, aoi_geojson: dict, bbox: tuple[float, float, float, floa
             return _leer_db_una(href, aoi_geojson, bbox)
         except Exception as exc:  # noqa: BLE001 — red/SAS: reintentar con firma nueva
             ultimo, _firmador = exc, None
-    raise ImageryError(f"no se pudo leer Sentinel-1: {str(ultimo)[:160]}")
+    raise FuenteNoDisponible(f"no se pudo leer Sentinel-1: {str(ultimo)[:160]}")
 
 
 def _leer_db_una(href: str, aoi_geojson: dict, bbox: tuple[float, float, float, float]) -> tuple[np.ndarray, Any, Any]:

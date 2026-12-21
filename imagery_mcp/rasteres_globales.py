@@ -20,7 +20,7 @@ import math
 from typing import Any
 
 from imagery_mcp import terreno
-from imagery_mcp.engine import _GDAL_ENV, ImageryError
+from imagery_mcp.engine import _GDAL_ENV, FuenteNoDisponible, ImageryError
 
 HANSEN_VERSION = "GFC-2025-v1.13"
 HANSEN = ("https://storage.googleapis.com/earthenginepartners-hansen/GFC-2025-v1.13/"
@@ -29,9 +29,13 @@ GSW = ("https://storage.googleapis.com/water-world/download2024/VER1-5/occurrenc
        "occurrence_{lon}_{lat}_v1_5_2024.tif")
 TMF = "https://data.source.coop/epoch/jrc-tmf/v1_2025/{tesela}/{producto}.tif"
 # El mapa de bosque de referencia del Reglamento (UE) 2023/1115: un solo COG global (38 GB, bloques
-# de 1024 px, DEFLATE) en el FTP público del JRC; se lee por rangos. 1 = bosque, 0 = no bosque.
-GFC2020 = ("https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/FOREST/GFC2020/LATEST/single-cog/"
-           "JRC_GFC2020_V4_COG.tif")
+# de 1024 px, DEFLATE); se lee por rangos. 1 = bosque, 0 = no bosque. Primero el espejo de Epoch en
+# source.coop y después el FTP del JRC, como en `bosque.JRC_GFC`: el JRC dejó de responder el 2026-12-21
+# (y el 2026-12-08). Son los mismos bytes: igual tamaño (40 491 726 377) e igual sha256 del primer MB.
+GFC2020_URLS = ("https://data.source.coop/epoch/jrc-global-forest-cover-2020/v4/JRC_GFC2020_V4_COG.tif",
+                "https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/FOREST/GFC2020/LATEST/single-cog/"
+                "JRC_GFC2020_V4_COG.tif")
+GFC2020 = GFC2020_URLS[-1]
 GFC2020_VERSION = "JRC GFC2020 V4"
 
 #: Lado máximo (°) de la zona del relieve (~28 km): ≤ 900 px de 30 m por lado.
@@ -89,7 +93,7 @@ def _ventana(url: str, lon: float, lat: float, radio: int = 0):
         except RasterioIOError as exc:
             if _es_404(exc):
                 return None
-            raise ImageryError(f"no se pudo leer {url.rsplit('/', 1)[-1]}: {exc}") from exc
+            raise FuenteNoDisponible(f"no se pudo leer {url.rsplit('/', 1)[-1]}: {exc}") from exc
         with ds:
             b = ds.bounds
             if not (b.left <= lon < b.right and b.bottom < lat <= b.top):
@@ -259,7 +263,7 @@ def _leer_hansen(bbox: tuple[float, float, float, float]) -> tuple[dict[str, Any
                 except RasterioIOError as exc:
                     if _es_404(exc):
                         break
-                    raise ImageryError(f"no se pudo leer Hansen ({capa}): {exc}") from exc
+                    raise FuenteNoDisponible(f"no se pudo leer Hansen ({capa}): {exc}") from exc
             if len(leidas) < 3:
                 sin_tesela += 1
                 continue
@@ -303,24 +307,32 @@ def hansen_zona(aoi_geojson: dict, bbox: tuple[float, float, float, float], umbr
     }
 
 
-def gfc2020_zona(aoi_geojson: dict, bbox: tuple[float, float, float, float]) -> dict[str, Any]:
-    """Hectáreas de bosque al 31-12-2020 (JRC GFC2020, ~10 m) dentro del polígono, con cada píxel
-    pesado por la parte que cae dentro."""
+
+def _leer_gfc2020(bbox: tuple[float, float, float, float]):
+    """(datos, transform) del GFC2020 en la ventana del bbox; prueba cada copia de `GFC2020_URLS` y, si
+    ninguna responde, la fuente no está disponible (no es un error de quien pregunta)."""
     import rasterio
     from rasterio.errors import RasterioIOError
 
+    ultimo: Exception | None = None
+    with rasterio.Env(**_GDAL_ENV):
+        for url in GFC2020_URLS:
+            try:
+                with rasterio.open(url) as ds:
+                    v = ventana_afuera(bbox, ds.transform)
+                    return ds.read(1, window=v, boundless=True, fill_value=0), ds.window_transform(v)
+            except RasterioIOError as exc:
+                ultimo = exc
+    raise FuenteNoDisponible(f"no se pudo leer el GFC2020 del JRC ni de su espejo: {str(ultimo)[:160]}")
+
+def gfc2020_zona(aoi_geojson: dict, bbox: tuple[float, float, float, float]) -> dict[str, Any]:
+    """Hectáreas de bosque al 31-12-2020 (JRC GFC2020, ~10 m) dentro del polígono, con cada píxel
+    pesado por la parte que cae dentro."""
     from imagery_mcp.capas_globales import _area_px_km2, _fraccion
 
     if max(bbox[2] - bbox[0], bbox[3] - bbox[1]) > LADO_MAX_HANSEN + 1e-9:
         raise ImageryError(f"la zona pasa de {LADO_MAX_HANSEN:g}° de lado (~11 km): pida un área más pequeña")
-    with rasterio.Env(**_GDAL_ENV):
-        try:
-            with rasterio.open(GFC2020) as ds:
-                v = ventana_afuera(bbox, ds.transform)
-                datos = ds.read(1, window=v, boundless=True, fill_value=0)
-                transform = ds.window_transform(v)
-        except RasterioIOError as exc:
-            raise ImageryError(f"no se pudo leer el GFC2020 del JRC: {exc}") from exc
+    datos, transform = _leer_gfc2020(bbox)
     # a 10 m una zona de 0,1° son 1200 × 1200 píxeles: la subrejilla se achica para no pasar de ~12 M
     sub = max(2, min(10, 3500 // max(datos.shape)))
     fraccion = _fraccion(aoi_geojson, datos.shape, transform, sub=sub)
@@ -341,8 +353,6 @@ def eudr_perdida_en_bosque(aoi_geojson: dict, bbox: tuple[float, float, float, f
     Las rejillas encajan: un píxel de Hansen (1″ = 0,00025°) son 3 × 3 del JRC (0,3″) y los dos
     orígenes caen en múltiplos de 10°. Cada píxel de Hansen pesa por la parte que cae en el polígono
     y por la parte que el JRC marca como bosque."""
-    import rasterio
-    from rasterio.errors import RasterioIOError
 
     from imagery_mcp.capas_globales import _area_px_km2, _fraccion
 
@@ -355,13 +365,7 @@ def eudr_perdida_en_bosque(aoi_geojson: dict, bbox: tuple[float, float, float, f
     alto, ancho = capas["lossyear"].shape
     oeste, norte = transform.c, transform.f
     sur, este = norte + transform.e * alto, oeste + transform.a * ancho
-    with rasterio.Env(**_GDAL_ENV):
-        try:
-            with rasterio.open(GFC2020) as ds:
-                v = ventana_afuera((oeste, sur, este, norte), ds.transform)
-                jrc = ds.read(1, window=v, boundless=True, fill_value=0)
-        except RasterioIOError as exc:
-            raise ImageryError(f"no se pudo leer el GFC2020 del JRC: {exc}") from exc
+    jrc, _ = _leer_gfc2020((oeste, sur, este, norte))
     if jrc.shape != (alto * 3, ancho * 3):
         raise ImageryError("las rejillas de Hansen y del JRC no encajan en esta zona")
     bosque_jrc = (jrc == 1).reshape(alto, 3, ancho, 3).mean(axis=(1, 3))

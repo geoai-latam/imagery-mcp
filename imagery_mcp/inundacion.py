@@ -201,7 +201,7 @@ def leer_vv(href: str, bbox: tuple, rejilla: Any = None) -> Any:
             from imagery_mcp import radar
 
             radar._firmador = None
-    raise eng.ImageryError(f"no se pudo leer Sentinel-1: {str(ultimo)[:160]}")
+    raise eng.FuenteNoDisponible(f"no se pudo leer Sentinel-1: {str(ultimo)[:160]}")
 
 
 def otsu(valores: np.ndarray, rango: tuple[float, float] = (-30.0, 0.0), cubos: int = 256) -> float:

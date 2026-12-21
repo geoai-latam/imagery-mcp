@@ -88,7 +88,7 @@ def leer_en_rejilla(url: str, tr: Any, alto: int, ancho: int, relleno: int = 0) 
     except RasterioIOError as exc:
         if "404" in str(exc) or "No such file" in str(exc) or "not recognized" in str(exc):
             return None
-        raise _eng().ImageryError(f"no se pudo leer {url.rsplit('/', 1)[-1]}: {str(exc)[:140]}") from exc
+        raise _eng().FuenteNoDisponible(f"no se pudo leer {url.rsplit('/', 1)[-1]}: {str(exc)[:140]}") from exc
 
 
 def leer_primera(urls: tuple[str, ...], tr: Any, alto: int, ancho: int) -> np.ndarray | None:
