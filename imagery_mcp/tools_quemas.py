@@ -42,11 +42,21 @@ def registrar(mcp, wrap, provider, limits) -> None:
         scene_b: str | None = None,
         max_cloud_pct: float | None = None,
         collection: Literal["sentinel-2-l2a", "landsat-c2-l2"] = "sentinel-2-l2a",
+        before_from: str | None = None,
+        before_to: str | None = None,
+        after_from: str | None = None,
+        after_to: str | None = None,
     ) -> dict[str, Any]:
         """SEVERIDAD DE UN INCENDIO por dNBR (NBR antes − NBR después) con las HECTÁREAS por clase de USGS
         (rebrote, sin quemar, baja, moderada-baja, moderada-alta, alta), el total quemado (dNBR ≥ 0,1),
         el RBR y la capa en el mapa. Basta la fecha del incendio (`event_date`): elige solo el mejor par
         de escenas (90 días antes, 60 después); o se pasan `scene_a`/`scene_b` de imagery_find_pairs. Un
-        dNBR alto también puede ser cosecha o deslizamiento: el resultado lo advierte."""
+        dNBR alto también puede ser cosecha o deslizamiento: el resultado lo advierte.
+        Si ninguna escena sola está despejada (Andes, temporada de lluvias), pasa los periodos
+        `before_from`/`before_to` y `after_from`/`after_to` (YYYY-MM-DD): cada lado es entonces un
+        compuesto sin nubes (mediana del NBR con la nube enmascarada). El de antes debe terminar ANTES
+        de que empiece el fuego."""
         return resultado(wrap(run_burn_severity, provider, aoi_geojson, limits, event_date=event_date,
-                              scene_a=scene_a, scene_b=scene_b, collection=collection, max_cloud_pct=max_cloud_pct))
+                              scene_a=scene_a, scene_b=scene_b, collection=collection, max_cloud_pct=max_cloud_pct,
+                              before_from=before_from, before_to=before_to, after_from=after_from,
+                              after_to=after_to))
