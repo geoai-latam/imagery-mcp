@@ -90,8 +90,8 @@ _GDAL_ENV = {
 }
 
 
-class ImageryError(ValueError):
-    """Error tipado y honesto del motor (límites, sin escenas, banda irrecuperable)."""
+# los errores viven en `errores` (tamaño del archivo); se reexportan: `engine.ImageryError`
+from imagery_mcp.errores import FuenteNoDisponible, ImageryError
 
 
 @dataclass
@@ -254,7 +254,7 @@ def read_band_window(
                     pass
             if attempt < retries:
                 time.sleep(1.5 * attempt)
-    raise ImageryError(
+    raise FuenteNoDisponible(
         f"No se pudo leer la banda tras {retries} intentos: {str(last_exc)[:160]}"
     )
 

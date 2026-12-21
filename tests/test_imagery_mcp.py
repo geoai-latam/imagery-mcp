@@ -1433,6 +1433,25 @@ class TestSASToken:
                                     retries=2, resign=resign)
         assert resign.called   # ante el 403 se intentó re-firmar
 
+    def test_banda_que_no_llega_es_fuente_no_disponible(self, monkeypatch):
+        """Un COG truncado (red, firma) no es un error de la petición: el runner del kit lo
+        marca `fuente_no_disponible` y quien consume dice «no se pudo»."""
+        import rasterio
+        from geo_mcp_kit.runner import ToolRunner
+        monkeypatch.setattr(engine.time, "sleep", lambda *a: None)
+
+        def _truncado(*a, **k):
+            raise RuntimeError("TIFFFillTile:Read error; got 256390 bytes, expected 376707")
+
+        monkeypatch.setattr(rasterio, "open", _truncado)
+        with pytest.raises(engine.FuenteNoDisponible) as exc:
+            engine.read_band_window("a.tif", (-74.12, 4.60, -74.08, 4.64), retries=2)
+        assert isinstance(exc.value, engine.ImageryError)  # lo atrapa como antes
+        r = ToolRunner(timeout_s=30, service="t", expected_errors=(engine.ImageryError,)).run(
+            engine.read_band_window, "a.tif", (-74.12, 4.60, -74.08, 4.64), retries=1,
+            timeout_s=30)
+        assert r["codigo"] == "fuente_no_disponible"
+
     def test_is_auth_error_clasifica(self):
         assert engine._is_auth_error(RuntimeError("... HTTP response code: 403"))
         assert engine._is_auth_error(RuntimeError("AccessDenied"))
