@@ -106,16 +106,14 @@ class _SceneLanes:
     @contextmanager
     def take(self) -> Iterator[int]:
         """Toma un carril libre (o espera uno por turnos) y devuelve su índice."""
-        for i, lk in enumerate(self.locks):
-            if lk.acquire(blocking=False):
-                break
-        else:
+        libre = next((n for n, candado in enumerate(self.locks) if candado.acquire(blocking=False)), None)
+        if libre is None:
             # Todos ocupados: esperar en uno por turnos. La carrera sobre _next solo
             # reparte peor la espera; cada carril sigue siendo exclusivo por su lock.
-            i = self._next % len(self.locks)
+            libre = self._next % len(self.locks)
             self._next += 1
-            lk = self.locks[i]
-            lk.acquire()
+            self.locks[libre].acquire()
+        i, lk = libre, self.locks[libre]
         try:
             yield i
         finally:
