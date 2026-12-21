@@ -89,7 +89,7 @@ def _leer_tesela(qk: str, tr: Any, alto: int, ancho: int) -> np.ndarray | None:
     except RasterioIOError as exc:
         if any(s in str(exc) for s in ("404", "403", "No such file", "not recognized")):
             return None   # tesela inexistente: mar o fuera de la cobertura del producto
-        raise _eng().ImageryError(f"no se pudo leer la tesela CHM {qk}: {str(exc)[:140]}") from exc
+        raise _eng().FuenteNoDisponible(f"no se pudo leer la tesela CHM {qk}: {str(exc)[:140]}") from exc
 
 
 def leer(bbox: tuple) -> dict[str, Any]:

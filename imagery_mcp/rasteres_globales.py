@@ -20,7 +20,7 @@ import math
 from typing import Any
 
 from imagery_mcp import terreno
-from imagery_mcp.engine import _GDAL_ENV, ImageryError
+from imagery_mcp.engine import _GDAL_ENV, FuenteNoDisponible, ImageryError
 
 HANSEN_VERSION = "GFC-2025-v1.13"
 HANSEN = ("https://storage.googleapis.com/earthenginepartners-hansen/GFC-2025-v1.13/"
@@ -89,7 +89,7 @@ def _ventana(url: str, lon: float, lat: float, radio: int = 0):
         except RasterioIOError as exc:
             if _es_404(exc):
                 return None
-            raise ImageryError(f"no se pudo leer {url.rsplit('/', 1)[-1]}: {exc}") from exc
+            raise FuenteNoDisponible(f"no se pudo leer {url.rsplit('/', 1)[-1]}: {exc}") from exc
         with ds:
             b = ds.bounds
             if not (b.left <= lon < b.right and b.bottom < lat <= b.top):
@@ -259,7 +259,7 @@ def _leer_hansen(bbox: tuple[float, float, float, float]) -> tuple[dict[str, Any
                 except RasterioIOError as exc:
                     if _es_404(exc):
                         break
-                    raise ImageryError(f"no se pudo leer Hansen ({capa}): {exc}") from exc
+                    raise FuenteNoDisponible(f"no se pudo leer Hansen ({capa}): {exc}") from exc
             if len(leidas) < 3:
                 sin_tesela += 1
                 continue
@@ -320,7 +320,7 @@ def gfc2020_zona(aoi_geojson: dict, bbox: tuple[float, float, float, float]) -> 
                 datos = ds.read(1, window=v, boundless=True, fill_value=0)
                 transform = ds.window_transform(v)
         except RasterioIOError as exc:
-            raise ImageryError(f"no se pudo leer el GFC2020 del JRC: {exc}") from exc
+            raise FuenteNoDisponible(f"no se pudo leer el GFC2020 del JRC: {exc}") from exc
     # a 10 m una zona de 0,1° son 1200 × 1200 píxeles: la subrejilla se achica para no pasar de ~12 M
     sub = max(2, min(10, 3500 // max(datos.shape)))
     fraccion = _fraccion(aoi_geojson, datos.shape, transform, sub=sub)
@@ -361,7 +361,7 @@ def eudr_perdida_en_bosque(aoi_geojson: dict, bbox: tuple[float, float, float, f
                 v = ventana_afuera((oeste, sur, este, norte), ds.transform)
                 jrc = ds.read(1, window=v, boundless=True, fill_value=0)
         except RasterioIOError as exc:
-            raise ImageryError(f"no se pudo leer el GFC2020 del JRC: {exc}") from exc
+            raise FuenteNoDisponible(f"no se pudo leer el GFC2020 del JRC: {exc}") from exc
     if jrc.shape != (alto * 3, ancho * 3):
         raise ImageryError("las rejillas de Hansen y del JRC no encajan en esta zona")
     bosque_jrc = (jrc == 1).reshape(alto, 3, ancho, 3).mean(axis=(1, 3))

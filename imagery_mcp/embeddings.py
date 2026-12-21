@@ -163,7 +163,7 @@ def leer(bbox: tuple, anio: int, lado_max: int = LADO_MAX) -> Embeddings:
             if _leer_tesela(t["url"], crudo, tr):
                 usadas.append(t["url"].rsplit("/", 1)[-1])
         except Exception as exc:
-            raise eng.ImageryError(f"no se pudo leer AlphaEarth {anio}: {str(exc)[:160]}") from exc
+            raise eng.FuenteNoDisponible(f"no se pudo leer AlphaEarth {anio}: {str(exc)[:160]}") from exc
     return Embeddings(crudo, tr, crs, anio, usadas)
 
 

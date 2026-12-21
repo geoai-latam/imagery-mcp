@@ -69,3 +69,27 @@ def test_las_tools_de_rasteres_tienen_scope():
                "imagery_hansen_zone", "imagery_gfc2020_zone", "imagery_eudr_loss_in_forest_zone",
                "imagery_surface_water_point", "imagery_gebco_point"}
     assert nombres <= set(auth.TOOL_SCOPES)
+
+
+def test_jrc_caido_es_fuente_no_disponible(monkeypatch):
+    """El FTP del JRC sin responder (2026-12-21) salía `parametro_invalido` y el consumidor lo leía
+    como error propio: es la fuente la que no entrega el dato."""
+    import rasterio
+    from geo_mcp_kit.runner import ToolRunner
+    from rasterio.errors import RasterioIOError
+
+    from imagery_mcp import rasteres_globales as rg
+    from imagery_mcp.engine import FuenteNoDisponible, ImageryError
+
+    def _caido(*a, **k):
+        raise RasterioIOError("'/vsicurl/https://jeodpp.jrc.ec.europa.eu/…' not recognized")
+
+    monkeypatch.setattr(rasterio, "open", _caido)
+    aoi = {"type": "Polygon", "coordinates": [[[-74.305, 1.795], [-74.295, 1.795], [-74.295, 1.805],
+                                               [-74.305, 1.805], [-74.305, 1.795]]]}
+    bbox = (-74.305, 1.795, -74.295, 1.805)
+    with pytest.raises(FuenteNoDisponible):
+        rg.gfc2020_zona(aoi, bbox)
+    r = ToolRunner(timeout_s=30, service="t", expected_errors=(ImageryError,)).run(
+        rg.gfc2020_zona, aoi, bbox, timeout_s=30)
+    assert r["codigo"] == "fuente_no_disponible"

@@ -124,7 +124,7 @@ def run_cloudfree_composite(provider: Any, aoi_geojson: dict, limits: Any, *, pr
         raise eng.ImageryError(f"hacen falta al menos 2 escenas entre {d0} y {d1} (hay {len(escenas)}): amplía el periodo")
     capas, fallidas = _leer_todas(provider, escenas, product, bbox, limits)
     if not capas:
-        raise eng.ImageryError(f"no se pudo leer ninguna escena: {fallidas[:2]}")
+        raise eng.FuenteNoDisponible(f"no se pudo leer ninguna escena: {fallidas[:2]}")
     ref = capas[0][1]
     pila = np.stack([_alinear(c, ref) for _, c in capas])
     return _resultado(pila, ref, capas, fallidas, product, bbox, (d0, d1))
