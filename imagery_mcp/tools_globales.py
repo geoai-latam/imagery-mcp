@@ -9,7 +9,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 from typing import Any
 
-from geo_mcp_kit import geo_meta, geo_result, stats
+from geo_mcp_kit import geo_meta, geo_result, raster_tiles, stats
 from mcp.types import ToolAnnotations
 
 from imagery_mcp import capas_globales, radar
@@ -36,7 +36,10 @@ def poblacion(aoi_geojson: dict, anio: int) -> dict[str, Any]:
 def sar(aoi_geojson: dict, desde: str | None, hasta: str | None, umbral: float) -> dict[str, Any]:
     hasta = hasta or date.today().isoformat()
     desde = desde or (date.fromisoformat(hasta[:10]) - timedelta(days=30)).isoformat()
-    return geo_result([], facts=radar.sar(aoi_geojson, _bbox(aoi_geojson), desde[:10], hasta[:10], umbral))
+    h = radar.sar(aoi_geojson, _bbox(aoi_geojson), desde[:10], hasta[:10], umbral)
+    ras = h.pop("raster")
+    capa = raster_tiles(f"Radar Sentinel-1 VV {h['fecha'][:10]}", ras["url_template"], bounds=ras["bounds"])
+    return geo_result([capa], facts={**h, "imagen": ras["se_ve"]})
 
 
 def registrar(mcp, wrap) -> None:
@@ -59,13 +62,14 @@ def registrar(mcp, wrap) -> None:
         construidas), no un censo: para cifras oficiales de Colombia está el censo del DANE."""
         return wrap(poblacion, aoi_geojson, int(year))
 
-    @mcp.tool(meta=geo_meta(inputs=geo_aoi, outputs=[], cost="medium"),
+    @mcp.tool(meta=geo_meta(inputs=geo_aoi, outputs=["raster_tiles"], cost="medium"),
               annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=True), structured_output=True)
     def imagery_sar(aoi_geojson: dict, date_from: str | None = None, date_to: str | None = None,
                     water_threshold_db: float = -18.0) -> dict[str, Any]:
         """RADAR Sentinel-1 de una zona (hasta 0,5°): la escena más reciente del periodo (por defecto los
         últimos 30 días), su retrodispersión VV/VH en dB y el % de superficie «lisa» (VV bajo
-        `water_threshold_db`: agua abierta probable). El radar ve A TRAVÉS DE LAS NUBES: sirve para ver agua
+        `water_threshold_db`: agua abierta probable), y la escena como IMAGEN en el mapa (grises fijos: el agua sale
+        negra), para verla a ojo y compararla con otra fecha. El radar ve A TRAVÉS DE LAS NUBES: sirve para ver agua
         cuando la imagen óptica está nublada. Es UNA fecha: para medir QUÉ SE INUNDÓ en un evento (antes y
         después, con pendiente y altura sobre el cauce descartadas) está `imagery_flood_sar`. Compara fechas
         llamándola con otro periodo (`otras_fechas` lista las disponibles)."""

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from geo_mcp_kit import geo_meta, geo_result, raster_tiles, table
+from geo_mcp_kit import feature_collection, geo_meta, geo_result, raster_tiles, table
 from mcp.types import ToolAnnotations
 
 from imagery_mcp.quemas import run_burn_severity
@@ -20,15 +20,20 @@ def resultado(r: dict) -> dict:
     capa = raster_tiles(titulo, ras["url_template"], bounds=ras.get("bounds"),
                         legend={"type": "ramp", "field": "dNBR", "min": ras["rescale"][0], "max": ras["rescale"][1],
                                 "nota": f"≥ {r['umbral_quemado_dnbr']} quemado; ≥ 0,66 severidad alta"})
-    return geo_result([capa, table(_COLUMNAS, r["clases"], name="Hectáreas por clase de severidad")],
-                      facts={k: v for k, v in r.items() if k != "raster"})
+    artefactos = [capa]
+    if r["parches_quemados_geojson"]["features"]:
+        artefactos.append(feature_collection(f"Áreas quemadas {r['escena_antes']['fecha']}→"
+                                             f"{r['escena_despues']['fecha']}", r["parches_quemados_geojson"],
+                                             crs="EPSG:4326"))
+    artefactos.append(table(_COLUMNAS, r["clases"], name="Hectáreas por clase de severidad"))
+    return geo_result(artefactos, facts={k: v for k, v in r.items() if k not in ("raster", "parches_quemados_geojson")})
 
 
 def registrar(mcp, wrap, provider, limits) -> None:
 
     @mcp.tool(meta=geo_meta(inputs={"aoi_geojson": ["geometry", "layer_ref"]},
                             geometry_types={"aoi_geojson": ["Polygon", "MultiPolygon"]},
-                            outputs=["raster_tiles", "table"], cost="high"),
+                            outputs=["raster_tiles", "feature_collection", "table"], cost="high"),
               annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=True), structured_output=True)
     def imagery_burn_severity(
         aoi_geojson: dict,

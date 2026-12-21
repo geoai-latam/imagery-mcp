@@ -314,6 +314,9 @@ def run_flood(aoi_geojson: dict, limits: Any, *, event_date: str, days_before: i
         "orbita": {"relativa": antes[0]["orbita"][0], "direccion": antes[0]["orbita"][1]},
         "cobertura_huella_pct": round(100 * min(1.0, sum(e.get("cobertura", 1.0) for e in despues)), 1),
         "umbral_agua_db": round(umbral, 2), "criterio_umbral": criterio, "ha": contar,
+        # Lorica (2026-12-19): sin este hecho el agente no se atrevía a decir que las ha eran del municipio
+        "aoi_ha": round(n * ha, 2),
+        "medido_sobre": "el POLÍGONO del aoi (no su recuadro): todas las ha de `ha` están DENTRO de ese polígono",
         "precision_medida": PRECISION_MEDIDA if umbral == UMBRAL_CALIBRADO else None,
         "otsu_db": round(otsu(d.data), 2),   # dato, no decide: ver UMBRAL_CALIBRADO
         "sensibilidad_al_umbral": _sensibilidad(a.data, d.data, umbral, pend, alto, dentro, ha),

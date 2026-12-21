@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from geo_mcp_kit import geo_meta, geo_result, raster_tiles, table
+from geo_mcp_kit import feature_collection, geo_meta, geo_result, raster_tiles, table
 from mcp.types import ToolAnnotations
 
 from imagery_mcp import lienzo
@@ -23,8 +23,10 @@ def resultado(r: dict) -> dict:
         items.append({"label": "parecido a la mina de ejemplo", "index": 4})
     return geo_result([raster_tiles(f"Indicios de minería {a}–{b}", ras["url_template"], bounds=ras.get("bounds"),
                                     legend=lienzo.leyenda_categorias("indicio", items)),
+                       feature_collection(f"Parches con indicio de minería {a}–{b}", r["parches_geojson"],
+                                          crs="EPSG:4326"),
                        table(["ha", "lon", "lat", "cambio_medio"], r["parches"], name="Parches con indicio")],
-                      facts={k: v for k, v in r.items() if k != "raster"})
+                      facts={k: v for k, v in r.items() if k not in ("raster", "parches_geojson")})
 
 
 def registrar(mcp, wrap, limits) -> None:
@@ -32,7 +34,7 @@ def registrar(mcp, wrap, limits) -> None:
     @mcp.tool(meta=geo_meta(inputs={"aoi_geojson": ["geometry", "layer_ref"], "example_geojson": ["geometry"]},
                             geometry_types={"aoi_geojson": ["Polygon", "MultiPolygon"],
                                             "example_geojson": ["Polygon", "MultiPolygon"]},
-                            outputs=["raster_tiles", "table"], cost="high"),
+                            outputs=["raster_tiles", "feature_collection", "table"], cost="high"),
               annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=True), structured_output=True)
     def imagery_mining_signals(aoi_geojson: dict, year_a: int = 2018, year_b: int = 2024,
                                change_threshold: float = 0.3, example_geojson: dict | None = None,

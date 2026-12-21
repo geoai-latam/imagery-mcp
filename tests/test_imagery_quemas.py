@@ -77,7 +77,7 @@ def test_hectareas_por_clase(bandas):
     assert r["offset_fenologico"]["dnbr"] == pytest.approx(0.55)   # ardió > 50 %: el supuesto no aplica y se declara
     assert "mitad" in r["offset_fenologico"]["supuesto"]
     geo = tools_quemas.resultado(r)
-    assert [a["kind"] for a in geo["artifacts"]] == ["raster_tiles", "table"]
+    assert [a["kind"] for a in geo["artifacts"]] == ["raster_tiles", "feature_collection", "table"]
 
 
 def test_solo_con_la_fecha_elige_el_par(bandas):
@@ -122,3 +122,17 @@ def test_mide_dentro_del_poligono_no_del_recuadro():
     assert 0.4 < np.isfinite(datos).mean() < 0.6
     assert np.isfinite(recortar_al_aoi(np.ones((5, 5), "float32"), {"type": "Point", "coordinates": [x0, y0]},
                                        tr, "EPSG:32618")).all()
+
+
+def test_lo_quemado_sale_como_poligonos_para_cruzarlo(bandas):
+    """Nemocón 2026-12-16: con solo el ráster el agente no podía medir cuánta quema cayó en el páramo."""
+    r = quemas.run_burn_severity(_Proveedor([ANTES, DESPUES]), AOI, Limits(), scene_a=ANTES.id, scene_b=DESPUES.id)
+    fc = r["parches_quemados_geojson"]
+    assert len(fc["features"]) == 1                       # las filas 0–14 son un solo parche de 3 ha
+    f = fc["features"][0]
+    assert f["properties"]["ha"] == pytest.approx(3.0) and f["geometry"]["type"] == "Polygon"
+    assert f["properties"]["media"] == pytest.approx((200 * 0.8 + 100 * 0.3) / 300, abs=1e-3)
+    lon, lat = f["geometry"]["coordinates"][0][0]
+    assert -76 < lon < -72 and 3 < lat < 6
+    assert r["parches_quemados"]["ha_devueltas"] == pytest.approx(3.0)
+    assert "parches_quemados_geojson" not in tools_quemas.resultado(r)["facts"]

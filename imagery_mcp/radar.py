@@ -65,8 +65,8 @@ def escenas(bbox: tuple[float, float, float, float], desde: str, hasta: str) -> 
             for f in r.json().get("features") or [] if "vv" in (f.get("assets") or {})]
 
 
-def _leer_db(href: str, aoi_geojson: dict, bbox: tuple[float, float, float, float]) -> np.ndarray:
-    """Valores en dB dentro del área; reintenta re-firmando (SAS vencido o red)."""
+def _leer_db(href: str, aoi_geojson: dict, bbox: tuple[float, float, float, float]) -> tuple[np.ndarray, Any, Any]:
+    """(dB dentro del área, transform, crs); reintenta re-firmando (SAS vencido o red)."""
     global _firmador
     ultimo: Exception | None = None
     for _ in range(3):
@@ -77,7 +77,7 @@ def _leer_db(href: str, aoi_geojson: dict, bbox: tuple[float, float, float, floa
     raise ImageryError(f"no se pudo leer Sentinel-1: {str(ultimo)[:160]}")
 
 
-def _leer_db_una(href: str, aoi_geojson: dict, bbox: tuple[float, float, float, float]) -> np.ndarray:
+def _leer_db_una(href: str, aoi_geojson: dict, bbox: tuple[float, float, float, float]) -> tuple[np.ndarray, Any, Any]:
     """Valores en dB dentro del área (gamma0 lineal → 10·log10); fuera del área o sin dato: NaN."""
     import rasterio
     from affine import Affine
@@ -103,7 +103,7 @@ def _leer_db_una(href: str, aoi_geojson: dict, bbox: tuple[float, float, float, 
     with np.errstate(divide="ignore", invalid="ignore"):
         db = 10 * np.log10(datos)
     db[~dentro | ~np.isfinite(db) | (datos <= 0)] = np.nan
-    return db
+    return db, t, crs
 
 
 def _resumen(db: np.ndarray) -> dict[str, float] | None:
@@ -126,8 +126,8 @@ def sar(aoi_geojson: dict, bbox: tuple[float, float, float, float], desde: str, 
 
     with ThreadPoolExecutor(max_workers=2) as pool:   # VV y VH a la vez
         f_vh = pool.submit(_leer_db, e["vh"], aoi_geojson, bbox) if e["vh"] else None
-        vv = _leer_db(e["vv"], aoi_geojson, bbox)
-        vh = f_vh.result() if f_vh else None
+        vv, t, crs = _leer_db(e["vv"], aoi_geojson, bbox)
+        vh = f_vh.result()[0] if f_vh else None
     validos = np.isfinite(vv)
     if not validos.any():
         raise ImageryError("la escena más reciente no cubre la zona con datos válidos")
@@ -141,4 +141,25 @@ def sar(aoi_geojson: dict, bbox: tuple[float, float, float, float], desde: str, 
         "nota": ("«superficie lisa» = VV bajo el umbral: agua abierta probable; también la dan pavimento muy liso o "
                  "sombra de radar en laderas. El umbral es un criterio (literatura: −15 a −20 dB), no un dato"),
     }
+    hechos["raster"] = _imagen_vv(vv, t, crs)
     return hechos
+
+
+#: escala de grises fija en dB: agua (≈ −25) negra, campo/ciudad (≈ 0) blanca; fija para que dos fechas se
+#: comparen a ojo (un estiramiento por imagen haría ver distinta la misma superficie)
+GRISES_DB = (-25.0, 0.0)
+
+
+def _imagen_vv(vv: np.ndarray, t: Any, crs: Any) -> dict[str, Any]:
+    """La escena VV como imagen en grises para el mapa (Lorica 2026-12-19: el agente no podía mostrar el
+    radar «a ojo», solo sus cifras)."""
+    from rasterio.warp import transform_bounds
+
+    from imagery_mcp import lienzo
+
+    alto, ancho = vv.shape
+    ident = lienzo.guardar(np.stack([vv, vv, vv]), t, crs)
+    caja = transform_bounds(crs, "EPSG:4326", t.c, t.f + t.e * alto, t.c + t.a * ancho, t.f)
+    return {"url_template": lienzo.url_teselas(ident, GRISES_DB, "rgb"), "rescale": list(GRISES_DB),
+            "colormap": "rgb", "bounds": [round(v, 6) for v in caja],
+            "se_ve": "VV en grises fijos de −25 dB (negro: agua/superficie lisa) a 0 dB (blanco)"}
