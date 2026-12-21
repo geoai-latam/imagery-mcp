@@ -4,7 +4,7 @@ suelo desnudo o agua. Combina piezas que ya existen:
 1. CAMBIO: 1 − coseno de los embeddings AlphaEarth (10 m) del mismo píxel entre `year_a` y `year_b`.
 2. QUÉ QUEDÓ: la clase ESA WorldCover 2021 de esos píxeles (60 suelo desnudo, 80 agua): la huella típica de
    un tajo, una pila o las piscinas de la minería aluvial. WorldCover es una foto de 2021: se dice.
-3. ¿EN UN CAUCE? JRC Global Surface Water (1984–2021): si el píxel fue agua alguna vez, el cambio puede ser el
+3. ¿EN UN CAUCE? JRC Global Surface Water v1.5 (1984–2024): si el píxel fue agua alguna vez, el cambio puede ser el
    río moviendo sus barras (Mocoa: el parche mayor era un río trenzado) O minería aluvial (Río Quito): sale
    aparte, nunca se esconde. Fuera de cauce, el indicio de tajo es más fuerte.
 4. (opcional) PARECIDO A UNA MINA CONOCIDA: similitud con el vector medio de un polígono de ejemplo en `year_b`.
@@ -30,8 +30,9 @@ RADIO_ENTORNO_M = 500
 MAX_PARCHES = 15
 #: parches que salen como POLÍGONOS por grupo (la lista de hechos sigue con MAX_PARCHES)
 MAX_POLIGONOS = 40
-GSW = ("https://storage.googleapis.com/global-surface-water/downloads2021/occurrence/"
-       "occurrence_{tesela}v1_4_2021.tif")
+#: JRC GSW v1.5 (1984–2024), la misma edición que lee rasteres_globales.gsw_punto
+GSW = ("https://storage.googleapis.com/water-world/download2024/VER1-5/occurrence/"
+       "occurrence_{tesela}_v1_5_2024.tif")
 #: categorías del mapa → índice tab10 (3 rojo, 0 azul, 1 naranja, 4 morado)
 CAMBIO_A_DESNUDO_O_AGUA, EN_CAUCE, CAMBIO_OTRO, PARECIDO_AL_EJEMPLO = 3, 0, 1, 4
 
@@ -68,7 +69,7 @@ def nombre_gsw(n: int, o: int) -> str:
 
 
 def agua_historica_en(emb: Any, bbox: tuple) -> np.ndarray:
-    """% de ocurrencia de agua 1984–2021 (JRC GSW) en la rejilla de los embeddings; 0 = nunca o sin dato."""
+    """% de ocurrencia de agua 1984–2024 (JRC GSW v1.5) en la rejilla de los embeddings; 0 = nunca o sin dato."""
     import rasterio
     from rasterio.enums import Resampling
     from rasterio.errors import RasterioIOError
@@ -235,7 +236,7 @@ def run_mining_signals(aoi_geojson: dict, limits: Any, *, year_a: int = 2018, ye
         "parches_en_cauce": dentro_cauce,
         "parches_geojson": capa_parches,
         "parches_geojson_significa": capa_significa,
-        "en_cauce_significa": "el píxel fue agua alguna vez entre 1984 y 2021: puede ser el río moviendo sus barras "
+        "en_cauce_significa": "el píxel fue agua alguna vez entre 1984 y 2024: puede ser el río moviendo sus barras "
                               "O minería aluvial en el cauce; mira imagery_preview y cruza con la ANM",
         "parecido_al_ejemplo": info_parecido,
         "es": "INDICIOS de remoción de cobertura hacia suelo desnudo o agua, no una acusación: puede ser una cantera "
@@ -244,7 +245,7 @@ def run_mining_signals(aoi_geojson: dict, limits: Any, *, year_a: int = 2018, ye
         "aviso_worldcover": "la cobertura final es WorldCover 2021" + (" (anterior a year_b: lo abierto después no "
                                                                        "sale como suelo desnudo)" if b.anio > 2021 else ""),
         "fuentes": {"alphaearth": emb_mod.FUENTE, "worldcover": "ESA WorldCover 10 m 2021 v200, CC BY 4.0",
-                    "agua_historica": "JRC Global Surface Water v1.4 (1984–2021), Pekel et al. 2016, Nature; "
+                    "agua_historica": "JRC Global Surface Water v1.5 (1984–2024), Pekel et al. 2016, Nature; "
                                       "datos abiertos de la Comisión Europea con atribución"},
         "raster": _capa(mapa, a, (0, 255), "tab10", bbox),
     }

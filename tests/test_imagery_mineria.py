@@ -92,11 +92,11 @@ def test_agua_historica_respeta_los_ceros(tmp_path, monkeypatch):
 
     occ = np.zeros((400, 400), dtype="uint8")
     occ[:, 10:14] = 60                                       # un río de ~110 m dentro de la rejilla de 1 km
-    ruta = tmp_path / "occurrence_80W_10Nv1_4_2021.tif"
+    ruta = tmp_path / "occurrence_80W_10N_v1_5_2024.tif"
     with rasterio.open(ruta, "w", driver="GTiff", width=400, height=400, count=1, dtype="uint8",
                        crs="EPSG:4326", transform=fo(-75.0, 4.6, 0.00025, 0.00025)) as d:
         d.write(occ, 1)
-    monkeypatch.setattr(mineria, "GSW", str(tmp_path / "occurrence_{tesela}v1_4_2021.tif"))
+    monkeypatch.setattr(mineria, "GSW", str(tmp_path / "occurrence_{tesela}_v1_5_2024.tif"))
     from rasterio.warp import transform as tr
 
     x, y = tr("EPSG:4326", "EPSG:32618", [-75.0], [4.6])

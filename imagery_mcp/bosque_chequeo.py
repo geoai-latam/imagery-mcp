@@ -23,10 +23,10 @@ def _eng():
     return engine
 
 
-def _mascara_aoi(aoi: dict, tr: Any, alto: int, ancho: int) -> np.ndarray:
-    from imagery_mcp.terreno import mascara_aoi
+def _fraccion(aoi: dict, forma: tuple[int, int], tr: Any) -> np.ndarray:
+    from imagery_mcp.capas_globales import _fraccion as fraccion
 
-    return mascara_aoi(aoi, (alto, ancho), tr)
+    return fraccion(aoi, forma, tr)
 
 
 def _ha(mascara: np.ndarray, ha_px: np.ndarray) -> float:
@@ -131,8 +131,11 @@ def run_forest_check(aoi_geojson: dict, limits: Any, *, cutoff_date: str = "2020
     if all(c[k] is None for k in ("jrc", "dosel2000", "perdida", "tmf2020")) and c.get("errores"):
         raise eng.ImageryError(f"ninguna fuente de bosque respondió: {c['errores']}")
     tr, alto, ancho = c["transform"], c["alto"], c["ancho"]
-    dentro = _mascara_aoi(aoi_geojson, tr, alto, ancho)
-    ha_px = np.broadcast_to(bosque.ha_por_pixel(tr, alto), (alto, ancho))
+    # cada píxel pesa la fracción que cae en el polígono: el área sumada es la del predio, también en
+    # lotes de pocas hectáreas (con el centro, el borde contaba píxeles enteros o ninguno)
+    fraccion = _fraccion(aoi_geojson, (alto, ancho), tr)
+    dentro = fraccion > 0
+    ha_px = bosque.ha_por_pixel(tr, alto) * fraccion
     hansen = _hansen(c, dentro, ha_px, corte, int(tree_cover_threshold))
     jrc, mascara_jrc = _resumen_jrc(c, dentro, ha_px, hansen, corte)
     tmf = _tmf(c, dentro, ha_px, corte)

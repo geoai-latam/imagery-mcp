@@ -57,6 +57,25 @@ def _mascara(aoi_geojson: dict, forma: tuple[int, int], transform) -> np.ndarray
     return geometry_mask(poligonos, out_shape=forma, transform=transform, invert=True, all_touched=False)
 
 
+def _fraccion(aoi_geojson: dict, forma: tuple[int, int], transform, sub: int = 10) -> np.ndarray:
+    """La fracción de cada píxel que cae en el área (0 a 1), con una rejilla de sub × sub por píxel.
+
+    Con el centro (`_mascara`) un lote de pocas hectáreas cuenta píxeles enteros en el borde y su
+    cobertura puede pasar de su área (medido el 2026-12-20: 31,73 ha de cobertura en un predio de
+    31,48 ha). Con la fracción, el área sumada es la del polígono (error de 1/sub de píxel en el borde)."""
+    from affine import Affine
+    from rasterio.features import geometry_mask
+
+    feats = aoi_geojson.get("features") if aoi_geojson.get("type") == "FeatureCollection" else [aoi_geojson]
+    geoms = [(f.get("geometry") if f.get("type") == "Feature" else f) for f in feats or []]
+    poligonos = [g for g in geoms if g and g.get("type") in ("Polygon", "MultiPolygon")]
+    if not poligonos:
+        return np.ones(forma, dtype=float)
+    fino = geometry_mask(poligonos, out_shape=(forma[0] * sub, forma[1] * sub),
+                         transform=transform * Affine.scale(1 / sub), invert=True, all_touched=False)
+    return fino.reshape(forma[0], sub, forma[1], sub).mean(axis=(1, 3))
+
+
 def _area_px_km2(transform, filas: int) -> np.ndarray:
     """Área (km²) de un píxel de cada fila de una rejilla en grados (se achica con la latitud)."""
     dx, dy = abs(transform.a), abs(transform.e)
@@ -134,12 +153,13 @@ def poblacion(aoi_geojson: dict, bbox: tuple[float, float, float, float], anio: 
               iso3: str = "COL") -> dict[str, Any]:
     """Personas estimadas por WorldPop dentro de la zona (suma de los píxeles cuyo centro cae dentro)."""
     import rasterio
-    from rasterio.windows import from_bounds
+
+    from imagery_mcp.rasteres_globales import ventana_afuera
 
     if not 2015 <= anio <= 2030:
         raise ImageryError("WorldPop R2024B cubre 2015–2030 (después de 2020 son proyecciones)")
     with rasterio.open(_archivo_worldpop(anio, iso3)) as ds:
-        ventana = from_bounds(*bbox, ds.transform).round_offsets().round_lengths()
+        ventana = ventana_afuera(bbox, ds.transform)
         datos = ds.read(1, window=ventana, boundless=True, fill_value=0).astype("float64")
         transform = ds.window_transform(ventana)
         nodata = ds.nodata
