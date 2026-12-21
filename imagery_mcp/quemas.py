@@ -5,6 +5,11 @@ El par lo da `imagery_find_pairs` (misma tesela/órbita, poca nube, misma época
 el agente. Se declaran también el RBR (dNBR relativo, Parks et al. 2014: compara mejor entre
 vegetaciones de distinta densidad, como páramo y bosque) y los píxeles sin dato en alguna de las dos.
 
+Con `before_from/before_to` y `after_from/after_to` cada lado es un COMPUESTO SIN NUBES (la mediana
+del NBR de varias escenas con la nube enmascarada) en vez de una escena: en los Andes casi nunca hay
+una escena despejada justo antes del fuego (Nemocón, enero de 2024: la del 08-01 dejaba 41,7 % sin dato
+y la del 23-01 ya era de durante el incendio).
+
 Las clases son las de la literatura, no un juicio: un dNBR alto en un cultivo cosechado o en un
 deslizamiento también sale «quemado». El agente lo cruza con focos de calor (NASA FIRMS) o alertas.
 """
@@ -67,6 +72,63 @@ def _par(provider: Any, aoi: dict, limits: Any, event_date: str | None, scene_a:
     return _escena(provider, p["scene_a"], collection), _escena(provider, p["scene_b"], collection), p
 
 
+def _nbr_compuesto(provider: Any, bbox: Any, desde: str, hasta: str, limits: Any, collection: str | None,
+                   max_cloud_pct: float | None) -> tuple[np.ndarray, Any, dict]:
+    """El NBR mediano de las escenas del periodo (nube enmascarada), su grilla y qué entró."""
+    import warnings
+
+    from imagery_mcp import compuesto
+
+    eng = _eng()
+    d0, d1 = compuesto._periodo(desde, hasta)
+    escenas = compuesto._escenas(provider, bbox, d0, d1, max_cloud_pct or 80.0, collection, compuesto.MAX_ESCENAS)
+    if len(escenas) < 2:
+        raise eng.ImageryError(f"hacen falta al menos 2 escenas entre {d0} y {d1} para el compuesto (hay "
+                               f"{len(escenas)}): amplía el periodo")
+    capas, fallidas = compuesto._leer_todas(provider, escenas, "nbr", bbox, limits)
+    if not capas:
+        raise eng.FuenteNoDisponible(f"no se pudo leer ninguna escena del compuesto: {fallidas[:2]}")
+    ref = capas[0][1]
+    pila = np.stack([compuesto._alinear(c, ref) for _, c in capas])
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)   # píxel sin ninguna observación despejada → NaN
+        nbr = np.nanmedian(pila, axis=0)
+    ficha = {"compuesto": True, "fecha": f"{d0.isoformat()} a {d1.isoformat()}",
+             "periodo": {"desde": d0.isoformat(), "hasta": d1.isoformat()},
+             "escenas": [{"id": s.id, "fecha": str(s.datetime)[:10], "nubes_pct": round(s.cloud_pct, 1)} for s, _ in capas],
+             "escenas_fallidas": fallidas or None}
+    return nbr, ref, ficha
+
+
+def _ficha(scene: Any) -> dict:
+    return {"id": scene.id, "fecha": str(scene.datetime)[:10], "nubes_pct": round(scene.cloud_pct, 1)}
+
+
+def _antes_y_despues(provider: Any, aoi: dict, bbox: Any, limits: Any, event_date: str | None,
+                     scene_a: str | None, scene_b: str | None, collection: str | None,
+                     max_cloud_pct: float | None, periodos: tuple) -> tuple:
+    """El NBR de antes y de después, con su grilla y su ficha: de dos compuestos (si vienen los
+    periodos) o de un par de escenas. Devuelve también el par elegido solo (o None)."""
+    from imagery_mcp.radiometria import radiometry
+
+    eng = _eng()
+    if any(periodos):
+        b0, b1, a0, a1 = periodos
+        if not all(periodos):
+            raise eng.ImageryError("para medir con compuestos pasa los cuatro: before_from, before_to, after_from y after_to")
+        if b1[:10] >= a0[:10]:
+            raise eng.ImageryError("el compuesto de antes debe terminar antes de que empiece el de después")
+        return (*_nbr_compuesto(provider, bbox, b0, b1, limits, collection, max_cloud_pct),
+                *_nbr_compuesto(provider, bbox, a0, a1, limits, collection, max_cloud_pct), None)
+    antes, despues, par = _par(provider, aoi, limits, event_date, scene_a, scene_b, collection, max_cloud_pct)
+    if antes.id == despues.id:
+        raise eng.ImageryError("las dos escenas son la misma: no hay antes y después")
+    if radiometry(antes) != radiometry(despues):
+        raise eng.ImageryError("las dos escenas no son radiométricamente comparables (versiones de procesamiento distintas)")
+    return (*_nbr(provider, antes, bbox, limits), _ficha(antes), *_nbr(provider, despues, bbox, limits),
+            _ficha(despues), par)
+
+
 def _offset_fenologico(dnbr: np.ndarray) -> dict | None:
     """dNBR típico de lo NO quemado (mediana del AOI): el cambio de la estación (pasto que se seca,
     cosechas) que el dNBR suma a todo el AOI. Restarlo (Key 2006, «dNBR offset») evita contar como
@@ -92,20 +154,15 @@ def clases_ha(dnbr: np.ndarray, ha_px: float) -> list[dict]:
 
 def run_burn_severity(provider: Any, aoi_geojson: dict, limits: Any, *, event_date: str | None = None,
                       scene_a: str | None = None, scene_b: str | None = None, collection: str | None = None,
-                      max_cloud_pct: float | None = None) -> dict:
-    from imagery_mcp.radiometria import radiometry
-
+                      max_cloud_pct: float | None = None, before_from: str | None = None,
+                      before_to: str | None = None, after_from: str | None = None,
+                      after_to: str | None = None) -> dict:
     eng = _eng()
     bbox = aoi_bbox(aoi_geojson)
     check_aoi(bbox, limits)
-    antes, despues, par = _par(provider, aoi_geojson, limits, event_date, scene_a, scene_b, collection,
-                               max_cloud_pct)
-    if antes.id == despues.id:
-        raise eng.ImageryError("las dos escenas son la misma: no hay antes y después")
-    if radiometry(antes) != radiometry(despues):
-        raise eng.ImageryError("las dos escenas no son radiométricamente comparables (versiones de procesamiento distintas)")
-    nbr_a, win_a = _nbr(provider, antes, bbox, limits)
-    nbr_b, win_b = _nbr(provider, despues, bbox, limits)
+    nbr_a, win_a, ficha_a, nbr_b, win_b, ficha_b, par = _antes_y_despues(
+        provider, aoi_geojson, bbox, limits, event_date, scene_a, scene_b, collection, max_cloud_pct,
+        (before_from, before_to, after_from, after_to))
     if nbr_b.shape != nbr_a.shape or win_b.transform != win_a.transform or win_b.crs != win_a.crs:
         nbr_b = eng.reproject_like(win_b, win_a).data
     dentro = dentro_del_aoi((nbr_a - nbr_b).shape, aoi_geojson, win_a.transform, win_a.crs)
@@ -122,8 +179,7 @@ def run_burn_severity(provider: Any, aoi_geojson: dict, limits: Any, *, event_da
     resumen = capa.pop("resumen")
     return {
         "metodo": "dNBR = NBR(antes) − NBR(después), NBR = (nir − swir22)/(nir + swir22)", "referencia": REFERENCIA,
-        "escena_antes": {"id": antes.id, "fecha": str(antes.datetime)[:10], "nubes_pct": round(antes.cloud_pct, 1)},
-        "escena_despues": {"id": despues.id, "fecha": str(despues.datetime)[:10], "nubes_pct": round(despues.cloud_pct, 1)},
+        "escena_antes": ficha_a, "escena_despues": ficha_b,
         "par_elegido_automaticamente": par,
         "clases": clases,
         "ha_quemadas": round(float(quemado.sum()) * ha_px, 2), "umbral_quemado_dnbr": QUEMADO_DESDE,

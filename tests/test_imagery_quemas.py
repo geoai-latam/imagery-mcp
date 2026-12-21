@@ -136,3 +136,41 @@ def test_lo_quemado_sale_como_poligonos_para_cruzarlo(bandas):
     assert -76 < lon < -72 and 3 < lat < 6
     assert r["parches_quemados"]["ha_devueltas"] == pytest.approx(3.0)
     assert "parches_quemados_geojson" not in tools_quemas.resultado(r)["facts"]
+
+
+def test_con_compuestos_cada_lado_es_la_mediana_sin_nubes(monkeypatch, tmp_path):
+    """Nemocón 2026-12-21: antes del fuego ninguna escena estaba despejada (la del 08-01 dejaba 41,7 %
+    sin dato). Con periodos, cada lado es la mediana del NBR de varias escenas con la nube enmascarada."""
+    monkeypatch.setattr(lienzo, "DIR", str(tmp_path))
+    sano, nube = np.full((20, 20), 0.6, "float32"), np.full((20, 20), 0.6, "float32")
+    nube[:12] = np.nan                                   # media escena tapada
+    quemado = sano.copy()
+    quemado[:10] = 0.6 - 0.8                             # 200 px de severidad alta
+    arrays = {"2025-12-05": nube, "2025-12-20": sano, "2026-01-04": nube,
+              "2026-02-10": quemado, "2026-02-25": quemado}
+
+    def _leer(href, bbox, **kw):
+        banda, fecha = href.split("//")[1].split("/")
+        nir, swir = _nbr_a_bandas(arrays[fecha])
+        return engine.BandWindow((nir if banda == "nir" else swir).astype("float32"), _TR, "EPSG:32618", bbox)
+
+    monkeypatch.setattr(engine, "read_band_window", _leer)
+    escenas = [_s2(f, 20) for f in arrays]
+    r = quemas.run_burn_severity(_Proveedor(escenas), AOI, Limits(), before_from="2025-12-01",
+                                 before_to="2026-01-15", after_from="2026-02-01", after_to="2026-02-28")
+    assert r["escena_antes"]["compuesto"] and len(r["escena_antes"]["escenas"]) == 3
+    assert r["escena_despues"]["fecha"] == "2026-02-01 a 2026-02-28"
+    assert r["px_sin_dato_pct"] == 0.0                   # la escena despejada llena lo que tapan las nubes
+    assert r["ha_quemadas"] == 2.0
+    assert tools_quemas.resultado(r)["artifacts"][0]["kind"] == "raster_tiles"
+
+
+def test_compuestos_errores_honestos(bandas):
+    with pytest.raises(engine.ImageryError, match="los cuatro"):
+        quemas.run_burn_severity(_Proveedor([ANTES, DESPUES]), AOI, Limits(), before_from="2026-01-01")
+    with pytest.raises(engine.ImageryError, match="antes de que empiece"):
+        quemas.run_burn_severity(_Proveedor([ANTES, DESPUES]), AOI, Limits(), before_from="2026-01-01",
+                                 before_to="2026-03-01", after_from="2026-02-01", after_to="2026-03-15")
+    with pytest.raises(engine.ImageryError, match="al menos 2 escenas"):
+        quemas.run_burn_severity(_Proveedor([ANTES, DESPUES]), AOI, Limits(), before_from="2026-01-01",
+                                 before_to="2026-01-31", after_from="2026-02-01", after_to="2026-03-15")
