@@ -60,6 +60,13 @@ imagen `ghcr.io/geoai-latam/imagery-mcp`.
 | `imagery_scene_view` | compute | VER una escena Sentinel-2 ENTERA (~110 km) por su `scene_id` (de imagery_catalog_scenes o imagery_search_scenes), sin medir nada |
 | `imagery_pixel` | compute | El valor de CADA banda de una escena en un punto (GeoJSON Point): reflectancia de B01…B12, AOT, vapor de agua, la clase SCL y la probabilidad de nubes/nieve, más los índices… |
 | `imagery_band_histogram` | compute | Histograma y percentiles 2/98 de hasta 6 bandas de una escena entera (reflectancia; la 'scl' da el % de cada clase: nubes, sombra, agua, vegetación…) |
+| `imagery_dem_point` / `imagery_dem_zone` | compute | elevación de un punto (con pendiente y orientación) o relieve de un polígono (≤0,25°) con Copernicus GLO-30 |
+| `imagery_hansen_point` / `imagery_hansen_zone` | compute | Hansen GFC v1.13: dosel 2000 y año de pérdida de un punto; pérdida por año en un polígono (≤0,1°), cada píxel pesado por la parte que cae dentro |
+| `imagery_gfc2020_zone` | compute | bosque al 31-12-2020 (JRC GFC2020 V4, referencia del Reglamento (UE) 2023/1115) en un polígono (≤0,1°) |
+| `imagery_eudr_loss_in_forest_zone` | compute | pérdida de Hansen posterior a 2020 cruzada píxel a píxel con el bosque JRC 2020 (un píxel de Hansen son 3×3 del JRC) |
+| `imagery_tmf_point` | compute | JRC TMF v1_2025 en un punto: clase de transición y años de deforestación y degradación |
+| `imagery_surface_water_point` | compute | ocurrencia de agua JRC GSW v1.5 (1984–2024) en un punto |
+| `imagery_gebco_point` | compute | profundidad del mar o altura con la grilla GEBCO vigente (Colombia y su mar; no sirve para navegar) |
 
 ## Indicios de minería: muestra etiquetada (2026-12-08)
 

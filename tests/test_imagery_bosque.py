@@ -12,6 +12,10 @@ def caja(x0, y0, x1, y1):
     return {"type": "Polygon", "coordinates": [[[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]]]}
 
 
+#: la caja de las capas falsas: 40 × 40 píxeles exactos de la rejilla (el área cuenta la fracción de cada píxel)
+CAJA_40 = caja(-74.0, 4.0 - 40 * bosque.PASO, -74.0 + 40 * bosque.PASO, 4.0)
+
+
 def test_nombres_de_tesela_cruzan_el_ecuador():
     teselas = bosque._teselas_10((-70.5, -0.5, -69.5, 0.5))
     assert sorted(bosque.nombre_hansen(*t) for t in teselas) == ["00N_070W", "00N_080W", "10N_070W", "10N_080W"]
@@ -50,7 +54,7 @@ def falso(monkeypatch, tmp_path):
 
 
 def test_cruce_de_fuentes(falso):
-    r = bosque_chequeo.run_forest_check(caja(-74.0, 3.9967, -73.9967, 4.0), Limits())
+    r = bosque_chequeo.run_forest_check(CAJA_40, Limits())
     px = bosque.ha_por_pixel(falso["transform"], 1)[0, 0]
     h = r["hansen"]
     assert h["bosque_2000_ha"] == pytest.approx(1600 * px, rel=0.01)
@@ -67,7 +71,7 @@ def test_cruce_de_fuentes(falso):
 
 def test_fuera_del_tropico_humedo_lo_dice(falso):
     falso.update(tmf2020=None, tmf_defo=None, tmf_degr=None)
-    r = bosque_chequeo.run_forest_check(caja(-74.0, 3.9967, -73.9967, 4.0), Limits())
+    r = bosque_chequeo.run_forest_check(CAJA_40, Limits())
     assert r["tmf"] is None and r["fuera_de_cobertura"] == ["tmf"]
     assert r["hansen"]["bosque_al_corte_ha"] > 0
 
@@ -87,12 +91,12 @@ def test_fecha_de_corte_invalida(falso, fecha):
     from imagery_mcp.engine import ImageryError
 
     with pytest.raises(ImageryError):
-        bosque_chequeo.run_forest_check(caja(-74.0, 3.9967, -73.9967, 4.0), Limits(), cutoff_date=fecha)
+        bosque_chequeo.run_forest_check(CAJA_40, Limits(), cutoff_date=fecha)
 
 
 def test_fuente_caida_se_declara_y_las_otras_siguen(falso):
     falso.update(jrc=None, errores={"jrc": "CURL error: Operation timed out"})
-    r = bosque_chequeo.run_forest_check(caja(-74.0, 3.9967, -73.9967, 4.0), Limits())
+    r = bosque_chequeo.run_forest_check(CAJA_40, Limits())
     assert r["jrc_gfc2020"] is None and "jrc" in r["fuentes_no_disponibles"]
     assert "jrc_gfc2020" not in r["fuera_de_cobertura"]       # caída ≠ fuera de cobertura
     assert r["hansen"]["bosque_al_corte_ha"] > 0 and r["tmf"] is not None
@@ -103,7 +107,7 @@ def test_todas_caidas_es_error(falso):
 
     falso.update(jrc=None, dosel2000=None, perdida=None, tmf2020=None, errores={"jrc": "x", "dosel2000": "y"})
     with pytest.raises(ImageryError, match="ninguna fuente"):
-        bosque_chequeo.run_forest_check(caja(-74.0, 3.9967, -73.9967, 4.0), Limits())
+        bosque_chequeo.run_forest_check(CAJA_40, Limits())
 
 
 def test_espejo_caido_usa_el_original(monkeypatch):
@@ -142,7 +146,7 @@ def test_la_leyenda_de_clases_trae_colores_para_la_app():
 def test_la_perdida_que_cuenta_para_la_eudr_es_la_de_dentro_del_bosque_jrc(falso):
     """Hansen solo confunde plantaciones con bosque (piloto: Puerto Wilches, 142 ha de «pérdida» en palma
     con 2,8 ha de bosque JRC): la pérdida fuera del bosque de referencia (2023, columnas derechas) no entra."""
-    r = bosque_chequeo.run_forest_check(caja(-74.0, 3.9967, -73.9967, 4.0), Limits())
+    r = bosque_chequeo.run_forest_check(CAJA_40, Limits())
     px = bosque.ha_por_pixel(falso["transform"], 1)[0, 0]
     j = r["jrc_gfc2020"]
     assert j["perdida_hansen_despues_del_corte_en_este_bosque_ha_por_anio"] == {"2022": pytest.approx(20 * px, rel=0.01)}
@@ -155,7 +159,7 @@ def test_dice_cuanta_perdida_ven_las_dos_fuentes_y_cuanta_una_sola(falso):
     """Piloto, Puerto Wilches: 0,14 ha de Hansen dentro del bosque JRC y 0 de TMF resultó renovación de
     palma. El agente necesita el acuerdo entre fuentes y la escala (píxeles de 30 m), no un veredicto."""
     falso["perdida"][5, :3] = 24          # 3 celdas de 10 m más: solo Hansen, en 2024
-    r = bosque_chequeo.run_forest_check(caja(-74.0, 3.9967, -73.9967, 4.0), Limits())
+    r = bosque_chequeo.run_forest_check(CAJA_40, Limits())
     px = bosque.ha_por_pixel(falso["transform"], 1)[0, 0]
     a = r["jrc_gfc2020"]["perdida_despues_del_corte_en_este_bosque_segun_fuentes"]
     assert a["hansen_y_tmf_ha"] == pytest.approx(20 * px, rel=0.01)      # 2022: fila 1, las dos fuentes
@@ -163,3 +167,11 @@ def test_dice_cuanta_perdida_ven_las_dos_fuentes_y_cuanta_una_sola(falso):
     assert a["hansen_en_pixeles_de_30m"] == pytest.approx(23 * px / bosque_chequeo.HA_PIXEL_HANSEN, abs=0.1)
     filas = {f["indicador"]: f["ha"] for f in tools_bosque._filas(r)}
     assert filas["pérdida después del corte DENTRO de ese bosque que ven Hansen Y TMF"] == pytest.approx(20 * px, abs=0.01)
+
+
+def test_el_area_es_la_del_poligono_aunque_corte_pixeles(falso):
+    """Un polígono que corta píxeles por la mitad mide su área, no la de los píxeles enteros."""
+    px = bosque.ha_por_pixel(falso["transform"], 1)[0, 0]
+    r = bosque_chequeo.run_forest_check(caja(-74.0, 4.0 - 10.5 * bosque.PASO, -74.0 + 10.5 * bosque.PASO, 4.0),
+                                        Limits())
+    assert r["aoi_ha"] == pytest.approx(10.5 * 10.5 * px, rel=0.01)

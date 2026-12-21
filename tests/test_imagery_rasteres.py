@@ -1,0 +1,71 @@
+"""Rásteres globales por píxel (rasteres_globales, capas_globales._fraccion): ventana y área, sin red."""
+
+import numpy as np
+import pytest
+from rasterio.transform import from_origin
+
+from imagery_mcp import auth, rasteres_globales, tools_rasteres
+from imagery_mcp.capas_globales import _fraccion
+from imagery_mcp.engine import ImageryError
+
+PASO = 0.00025   # el píxel de Hansen (~28 m)
+TR = from_origin(-74.0, 5.0, PASO, PASO)
+
+
+def caja(x0, y0, x1, y1):
+    return {"type": "Polygon", "coordinates": [[[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]]]}
+
+
+def test_ventana_de_un_predio_mas_angosto_que_medio_pixel_no_queda_vacia():
+    # 11 m de ancho dentro de un píxel de 28 m: con round_lengths() la ventana salía de ancho 0
+    x0 = -74.0 + 10.4 * PASO
+    v = rasteres_globales.ventana_afuera((x0, 4.99, x0 + 0.0001, 4.995), TR)
+    assert v.width >= 1 and v.height >= 1
+    assert v.col_off == 10
+
+
+def test_ventana_redondea_hacia_afuera_en_los_dos_bordes():
+    v = rasteres_globales.ventana_afuera((-74.0 + 2.6 * PASO, 5.0 - 7.2 * PASO, -74.0 + 5.4 * PASO, 5.0 - 3.3 * PASO), TR)
+    assert (v.col_off, v.row_off, v.width, v.height) == (2, 3, 4, 5)
+
+
+def test_ventana_alineada_no_crece():
+    v = rasteres_globales.ventana_afuera((-74.0 + 2 * PASO, 5.0 - 6 * PASO, -74.0 + 5 * PASO, 5.0 - 1 * PASO), TR)
+    assert (v.col_off, v.row_off, v.width, v.height) == (2, 1, 3, 5)
+
+
+def test_la_fraccion_suma_el_area_del_poligono():
+    # 2,5 × 3,5 píxeles: con el centro serían 2 × 3 o 3 × 4 píxeles enteros
+    f = _fraccion(caja(-74.0, 5.0 - 3.5 * PASO, -74.0 + 2.5 * PASO, 5.0), (6, 6), TR)
+    assert f.sum() == pytest.approx(2.5 * 3.5, rel=0.01)
+    assert f.max() == 1.0 and 0 < f[0, 2] < 1
+
+
+def test_la_fraccion_de_un_punto_es_todo_el_recuadro():
+    assert _fraccion({"type": "Point", "coordinates": [-74.0, 5.0]}, (3, 4), TR).sum() == 12
+
+
+def test_las_tools_de_zona_piden_un_poligono():
+    with pytest.raises(ImageryError, match="polígono"):
+        tools_rasteres._poligono({"type": "Point", "coordinates": [-74.0, 5.0]})
+    with pytest.raises(ImageryError, match="fuera de rango"):
+        tools_rasteres._punto(-200, 5)
+
+
+def test_hansen_zona_pesa_cada_pixel_por_su_fraccion(monkeypatch):
+    forma = (4, 4)
+    capas = {"lossyear": np.full(forma, 22, "uint8"), "treecover2000": np.full(forma, 80, "uint8"),
+             "datamask": np.ones(forma, "uint8")}
+    monkeypatch.setattr(rasteres_globales, "_leer_hansen", lambda bbox: (capas, TR))
+    aoi = caja(-74.0, 5.0 - 1.5 * PASO, -74.0 + 1.5 * PASO, 5.0)
+    r = rasteres_globales.hansen_zona(aoi, (-74.0, 5.0 - 1.5 * PASO, -74.0 + 1.5 * PASO, 5.0), 30)
+    assert r["filas"][0]["anio"] == 2022
+    assert r["filas"][0]["perdida_ha"] == pytest.approx(r["area_tierra_ha"], rel=0.01)
+    assert r["area_tierra_ha"] == pytest.approx(2.25 * 0.0763, rel=0.05)   # 2,25 píxeles de ~0,076 ha
+
+
+def test_las_tools_de_rasteres_tienen_scope():
+    nombres = {"imagery_dem_point", "imagery_dem_zone", "imagery_tmf_point", "imagery_hansen_point",
+               "imagery_hansen_zone", "imagery_gfc2020_zone", "imagery_eudr_loss_in_forest_zone",
+               "imagery_surface_water_point", "imagery_gebco_point"}
+    assert nombres <= set(auth.TOOL_SCOPES)

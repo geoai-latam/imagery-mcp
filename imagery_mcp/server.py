@@ -39,6 +39,7 @@ from imagery_mcp import (
     tools_mineria,
     tools_pares,
     tools_quemas,
+    tools_rasteres,
     tools_series,
     tools_terreno,
     tools_urbano,
@@ -434,6 +435,7 @@ def imagery_pixel(scene_id: str, point_geojson: dict) -> dict[str, Any]:
 # El relieve (Copernicus DEM): elevación, pendiente, sombreado y la cuenca de un punto.
 tools_terreno.registrar(mcp, _wrap)
 tools_globales.registrar(mcp, _wrap)
+tools_rasteres.registrar(mcp, _wrap)
 tools_bandmath.registrar(mcp, _wrap, provider, settings.limits)
 tools_pares.registrar(mcp, _wrap, provider, settings.limits)
 tools_series.registrar(mcp, _wrap, provider, settings.limits)
