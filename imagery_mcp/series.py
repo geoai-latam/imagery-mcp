@@ -145,8 +145,8 @@ def run_time_series(provider: Any, aoi_geojson: dict, limits: Any, *, index: str
     escenas = buscar_escenas(provider, bbox, d0, d1, max_cloud_pct, collection)
     elegidas, omitidas = elegir_fechas(escenas, bbox)
     if not elegidas:
-        raise _eng().ImageryError(f"no hay escenas que cubran el AOI entre {d0} y {d1} con nubes < "
-                                  f"{max_cloud_pct:g} %: amplía el periodo o sube max_cloud_pct")
+        raise _eng().SinEscenas(f"no hay escenas que cubran el AOI entre {d0} y {d1} con nubes < "
+                                f"{max_cloud_pct:g} %: amplía el periodo o sube max_cloud_pct")
     with ThreadPoolExecutor(max_workers=3) as pool:
         obs = list(pool.map(lambda s: _observacion(provider, s, arbol, usadas, ficha.get("dominio"), bbox, limits, aoi_geojson),
                             elegidas))

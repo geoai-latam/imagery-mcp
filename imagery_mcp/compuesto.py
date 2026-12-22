@@ -121,7 +121,7 @@ def run_cloudfree_composite(provider: Any, aoi_geojson: dict, limits: Any, *, pr
     d0, d1 = _periodo(date_from, date_to)
     escenas = _escenas(provider, bbox, d0, d1, max_cloud_pct, collection, max(2, min(int(max_scenes), MAX_ESCENAS)))
     if len(escenas) < 2:
-        raise eng.ImageryError(f"hacen falta al menos 2 escenas entre {d0} y {d1} (hay {len(escenas)}): amplía el periodo")
+        raise eng.SinEscenas(f"hacen falta al menos 2 escenas entre {d0} y {d1} (hay {len(escenas)}): amplía el periodo")
     capas, fallidas = _leer_todas(provider, escenas, product, bbox, limits)
     if not capas:
         raise eng.FuenteNoDisponible(f"no se pudo leer ninguna escena: {fallidas[:2]}")

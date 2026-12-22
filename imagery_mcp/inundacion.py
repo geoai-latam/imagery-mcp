@@ -99,8 +99,8 @@ def elegir_par(escenas: list[dict], evento: date) -> tuple[list[dict], list[dict
             if mejor is None or (-cob, dist) < (-mejor[0], mejor[1]):
                 mejor = (cob, dist, orb, antes[-1], despues[0])
     if mejor is None:
-        raise _eng().ImageryError("no hay un par de escenas de la MISMA órbita antes y después del evento: "
-                                  "amplía days_before/days_after")
+        raise _eng().SinEscenas("no hay un par de escenas de la MISMA órbita antes y después del evento: "
+                                "amplía days_before/days_after")
     _, _, orb, fa, fd = mejor
     return ([e for e in escenas if e["orbita"] == orb and e["fecha"] == fa],
             [e for e in escenas if e["orbita"] == orb and e["fecha"] == fd])
