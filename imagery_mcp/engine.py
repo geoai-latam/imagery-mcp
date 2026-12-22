@@ -91,7 +91,7 @@ _GDAL_ENV = {
 
 
 # los errores viven en `errores` (tamaño del archivo); se reexportan: `engine.ImageryError`
-from imagery_mcp.errores import FuenteNoDisponible, ImageryError
+from imagery_mcp.errores import FuenteNoDisponible, ImageryError, SinEscenas  # noqa: F401
 
 
 @dataclass

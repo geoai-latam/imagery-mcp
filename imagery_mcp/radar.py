@@ -14,7 +14,7 @@ from typing import Any
 
 import numpy as np
 
-from imagery_mcp.engine import _GDAL_ENV, FuenteNoDisponible, ImageryError
+from imagery_mcp.engine import _GDAL_ENV, FuenteNoDisponible, ImageryError, SinEscenas
 
 COLECCION = "sentinel-1-rtc"
 STAC = "https://planetarycomputer.microsoft.com/api/stac/v1/search"
@@ -120,7 +120,7 @@ def sar(aoi_geojson: dict, bbox: tuple[float, float, float, float], desde: str, 
         raise ImageryError(f"la zona pasa de {LADO_MAX:g}° de lado: pide el radar de un área más pequeña")
     halladas = escenas(bbox, desde, hasta)
     if not halladas:
-        raise ImageryError(f"no hay escenas Sentinel-1 entre {desde} y {hasta} sobre la zona")
+        raise SinEscenas(f"no hay escenas Sentinel-1 entre {desde} y {hasta} sobre la zona")
     e = halladas[0]
     from concurrent.futures import ThreadPoolExecutor
 

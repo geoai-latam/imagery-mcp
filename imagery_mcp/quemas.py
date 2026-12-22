@@ -67,7 +67,7 @@ def _par(provider: Any, aoi: dict, limits: Any, event_date: str | None, scene_a:
     pares = run_find_pairs(provider, aoi, event_date, limits, days_before=90, days_after=60,
                            max_cloud_pct=max_cloud_pct, collection=collection, n=1)
     if not pares["pares"]:
-        raise eng.ImageryError(f"no hay un par de escenas para medir la quema: {pares['sin_pares']}")
+        raise eng.SinEscenas(f"no hay un par de escenas para medir la quema: {pares['sin_pares']}")
     p = pares["pares"][0]
     return _escena(provider, p["scene_a"], collection), _escena(provider, p["scene_b"], collection), p
 
@@ -83,8 +83,8 @@ def _nbr_compuesto(provider: Any, bbox: Any, desde: str, hasta: str, limits: Any
     d0, d1 = compuesto._periodo(desde, hasta)
     escenas = compuesto._escenas(provider, bbox, d0, d1, max_cloud_pct or 80.0, collection, compuesto.MAX_ESCENAS)
     if len(escenas) < 2:
-        raise eng.ImageryError(f"hacen falta al menos 2 escenas entre {d0} y {d1} para el compuesto (hay "
-                               f"{len(escenas)}): amplía el periodo")
+        raise eng.SinEscenas(f"hacen falta al menos 2 escenas entre {d0} y {d1} para el compuesto (hay "
+                             f"{len(escenas)}): amplía el periodo")
     capas, fallidas = compuesto._leer_todas(provider, escenas, "nbr", bbox, limits)
     if not capas:
         raise eng.FuenteNoDisponible(f"no se pudo leer ninguna escena del compuesto: {fallidas[:2]}")

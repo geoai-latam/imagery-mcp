@@ -99,6 +99,18 @@ def test_errores_honestos():
         series.run_time_series(_Proveedor([]), AOI, Limits(), date_from="2026-01-01", date_to="2026-02-01")
 
 
+def test_sin_escenas_es_no_existe():
+    """Un periodo sin escenas es «no encontrado» (`no_existe`), no un parámetro malo: Terrnova
+    lo decía `error_interno` y el agente no sabía que bastaba con ampliar el periodo."""
+    from geo_mcp_kit.runner import ToolRunner
+    with pytest.raises(engine.SinEscenas):
+        series.run_time_series(_Proveedor([]), AOI, Limits(), date_from="2026-01-01", date_to="2026-02-01")
+    r = ToolRunner(timeout_s=30, service="t", expected_errors=(engine.ImageryError,)).run(
+        series.run_time_series, _Proveedor([]), AOI, Limits(), date_from="2026-01-01", date_to="2026-02-01")
+    assert r["codigo"] == "no_existe"
+    assert "no hay escenas" in r["error"]
+
+
 def test_lectura_reducida_respeta_el_tope(tmp_path):
     import rasterio
 
