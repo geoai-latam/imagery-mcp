@@ -62,6 +62,7 @@ TOOL_SCOPES: dict[str, str] = {
     "imagery_hansen_zone": SCOPE_COMPUTE,
     "imagery_gfc2020_zone": SCOPE_COMPUTE,
     "imagery_eudr_loss_in_forest_zone": SCOPE_COMPUTE,
+    "imagery_forest_loss_since_cutoff": SCOPE_COMPUTE,
     "imagery_surface_water_point": SCOPE_COMPUTE,
     # GEBCO: baja una vez el GeoTIFF de Colombia y lee el píxel.
     "imagery_gebco_point": SCOPE_COMPUTE,

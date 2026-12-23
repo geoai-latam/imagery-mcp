@@ -67,7 +67,7 @@ def test_hansen_zona_pesa_cada_pixel_por_su_fraccion(monkeypatch):
 def test_las_tools_de_rasteres_tienen_scope():
     nombres = {"imagery_dem_point", "imagery_dem_zone", "imagery_tmf_point", "imagery_hansen_point",
                "imagery_hansen_zone", "imagery_gfc2020_zone", "imagery_eudr_loss_in_forest_zone",
-               "imagery_surface_water_point", "imagery_gebco_point"}
+               "imagery_surface_water_point", "imagery_gebco_point", "imagery_forest_loss_since_cutoff"}
     assert nombres <= set(auth.TOOL_SCOPES)
 
 
@@ -134,3 +134,33 @@ def test_gfc2020_usa_la_otra_copia_si_una_no_responde(monkeypatch):
     r = rg.gfc2020_zona(aoi, (-74.305, 1.795, -74.295, 1.805))
     assert abiertas == list(rg.GFC2020_URLS)
     assert r["filas"][0]["pct_bosque_2020"] == 100.0
+
+
+def test_perdida_desde_corte_usa_la_linea_base_de_la_norma(monkeypatch):
+    from imagery_mcp import criterios
+
+    # 4 × 4 píxeles con dosel 80 %: fila 0 perdida en 2010, fila 1 en 2015, fila 2 en 2022, fila 3 intacta
+    perdida = np.zeros((4, 4), "uint8")
+    perdida[0], perdida[1], perdida[2] = 10, 15, 22
+    capas = {"lossyear": perdida, "treecover2000": np.full((4, 4), 80, "uint8"), "datamask": np.ones((4, 4), "uint8")}
+    monkeypatch.setattr(rasteres_globales, "_leer_hansen", lambda bbox: (capas, TR))
+    bbox = (-74.0, 5.0 - 4 * PASO, -74.0 + 4 * PASO, 5.0)
+    r = criterios.perdida_desde_corte(caja(*bbox), bbox, "rainforest")
+    px = r["area_poligono_ha"] / 16
+    assert r["cuenta_desde"] == "2014-01-01" and r["primer_anio_contado"] == 2014
+    assert not r["anio_del_corte_parcial"]
+    assert [f["anio"] for f in r["filas"]] == [2015, 2022]           # la de 2010 es anterior al corte
+    assert r["bosque_al_corte_ha"] == pytest.approx(12 * px, rel=0.01)  # sin la fila perdida en 2010
+    assert r["perdida_desde_corte_en_bosque_ha"] == pytest.approx(8 * px, rel=0.01)
+    hcs = criterios.perdida_desde_corte(caja(*bbox), bbox, "rspo_hcs")
+    assert hcs["primer_anio_contado"] == 2018 and hcs["anio_del_corte_parcial"]
+    assert [f["anio"] for f in hcs["filas"]] == [2022]
+    hcv = criterios.perdida_desde_corte(caja(*bbox), bbox, "RSPO_HCV")
+    assert hcv["corte_aproximado"] and [f["anio"] for f in hcv["filas"]] == [2010, 2015, 2022]
+
+
+def test_perdida_desde_corte_rechaza_un_criterio_desconocido():
+    from imagery_mcp import criterios
+
+    with pytest.raises(ImageryError, match="criterio desconocido"):
+        criterios.perdida_desde_corte(caja(-74.0, 4.99, -73.99, 5.0), (-74.0, 4.99, -73.99, 5.0), "fsc")

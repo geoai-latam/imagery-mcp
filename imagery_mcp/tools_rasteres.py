@@ -14,7 +14,7 @@ from typing import Any
 from geo_mcp_kit import geo_meta, geo_result
 from mcp.types import ToolAnnotations
 
-from imagery_mcp import gebco
+from imagery_mcp import criterios, gebco
 from imagery_mcp import rasteres_globales as rg
 from imagery_mcp.aoi import aoi_bbox
 from imagery_mcp.engine import ImageryError
@@ -109,3 +109,12 @@ def _registrar_zonas(mcp, wrap, zona, anot) -> None:
         """PÉRDIDA DE COPA SOBRE EL BOSQUE DE 2020 en un polígono de hasta 0,1° de lado: Hansen GFC
         (pérdida por año, 30 m) cruzado píxel a píxel con el JRC GFC2020 (bosque al 31-12-2020, 10 m)."""
         return wrap(lambda: _resultado(rg.eudr_perdida_en_bosque, aoi_geojson, _poligono(aoi_geojson)))
+
+    @mcp.tool(meta=zona, annotations=anot, structured_output=True)
+    def imagery_forest_loss_since_cutoff(aoi_geojson: dict, criterion: str = "eudr") -> dict[str, Any]:
+        """PÉRDIDA DE BOSQUE DESDE EL CORTE DE UNA NORMA de compra en un polígono de hasta 0,1° de
+        lado: `criterion` es eudr (31-12-2020, línea base JRC 2020), rainforest (01-01-2014),
+        rspo_hcv (11-2005), rspo_hcs (15-11-2018), 4c (01-01-2006) o bonsucro (01-01-2008), con
+        línea base Hansen. Pérdida por año desde el corte y la parte sobre el bosque de esa fecha."""
+        return wrap(lambda: _resultado(criterios.perdida_desde_corte, aoi_geojson,
+                                       _poligono(aoi_geojson), criterion))
