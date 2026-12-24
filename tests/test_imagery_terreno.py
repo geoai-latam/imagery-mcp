@@ -176,3 +176,25 @@ def test_cuenca_de_una_linea_sale_por_su_punto_aguas_abajo(monkeypatch):
     assert r["hechos"]["salida"][1] < 5.0 - (n - 4) * res          # salió por abajo (el sur)
     tipos = [f["properties"]["tipo"] for f in r["geojson"]["features"]]
     assert tipos[0] == "cuenca" and tipos[-1] == "salida" and "cauce" in tipos
+
+
+def test_un_predio_mas_angosto_que_dos_pixeles_tiene_relieve(monkeypatch):
+    """Un predio de 40 m de ancho a 30 m por píxel: la ventana se lee con margen y la pendiente sale."""
+    from rasterio.transform import from_bounds
+
+    pedido = {}
+
+    def leer(bbox, max_px=terreno.MAX_PX):
+        pedido["bbox"] = bbox
+        ancho = max(1, round((bbox[2] - bbox[0]) * 3600))
+        alto = max(1, round((bbox[3] - bbox[1]) * 3600))
+        dem = np.add.outer(np.arange(alto, dtype="float32"), np.arange(ancho, dtype="float32")) * 3 + 1300
+        return dem, from_bounds(*bbox, ancho, alto), (30.0, 30.0)
+
+    monkeypatch.setattr(terreno, "leer_zona", leer)
+    oeste, sur = -76.0998, 1.9665
+    pol = {"type": "Polygon", "coordinates": [[[oeste, sur], [oeste + 0.00036, sur], [oeste + 0.00036, sur + 0.0013],
+                                                [oeste, sur + 0.0013], [oeste, sur]]]}
+    h = terreno.hechos_zona(pol, (oeste, sur, oeste + 0.00036, sur + 0.0013))
+    assert pedido["bbox"][2] - pedido["bbox"][0] > 3 / 3600
+    assert h["pixeles"] >= 1 and h["pendiente_grados"]["media"] > 0
