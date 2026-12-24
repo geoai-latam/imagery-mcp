@@ -41,10 +41,12 @@ CRITERIOS: dict[str, dict[str, Any]] = {
                        "lo HCV salen de una evaluación HCV; la pérdida de copa solo la marca.",
     },
     "rspo_hcs": {
-        "norma": "RSPO P&C 2024 v4.2, criterio 7.7: alto stock de carbono (HCS) y turba desde el "
-                 "15-11-2018",
+        "norma": "RSPO P&C 2024 v4.2, criterio 7.7: alto stock de carbono (HCS) desde el 15-11-2018",
         "corte": date(2018, 11, 14), "aproximado": False, "linea_base": "hansen",
-        "advertencia": "Lo HCS y la turba salen de una evaluación HCS; la pérdida de copa solo la marca.",
+        "advertencia": "Lo HCS sale de una evaluación HCV-HCS integrada; la pérdida de copa solo la "
+                       "marca. La turba es otro criterio (7.4, sin desmonte desde el mismo corte) y "
+                       "pide un inventario de turba: la copa no la ve. Hansen da el año, no el día: "
+                       "2018 se cuenta entero.",
     },
     "4c": {
         "norma": "4C v4.1, criterio 3.1.1: sin deforestación de bosque primario ni de áreas "
