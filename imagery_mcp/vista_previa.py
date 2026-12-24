@@ -16,6 +16,7 @@ from typing import Any
 
 import numpy as np
 
+from imagery_mcp import vista_perdida
 from imagery_mcp.lectura import cloud_mask_payload, elegir_escena, leer_bandas
 from imagery_mcp.tiles_render import _COMPOSITES
 
@@ -163,8 +164,11 @@ def cuadro_si_es_punto(aoi: dict, radio_m: float) -> dict:
 def run_preview(provider: Any, aoi_geojson: dict, limits: Any, *, product: str = "true_color",
                 date_from: str | None = None, date_to: str | None = None, scene_id: str | None = None,
                 max_cloud_pct: float | None = None, collection: str | None = None, max_px: int = 512,
-                radius_m: float = 500.0) -> dict:
+                radius_m: float = 500.0, perdida_desde: int | None = None) -> dict:
     eng = _eng()
+    if perdida_desde is not None and not vista_perdida.ANIO_MIN <= int(perdida_desde) <= vista_perdida.ANIO_MAX:
+        raise eng.ImageryError(f"perdida_desde va de {vista_perdida.ANIO_MIN} a {vista_perdida.ANIO_MAX} "
+                               "(los años de pérdida de Hansen GFC v1.13)")
     es_punto = cuadro_si_es_punto(aoi_geojson, radius_m) is not aoi_geojson
     aoi_geojson = cuadro_si_es_punto(aoi_geojson, radius_m)
     lado = max(64, min(int(max_px), MAX_LADO))
@@ -186,10 +190,20 @@ def run_preview(provider: Any, aoi_geojson: dict, limits: Any, *, product: str =
     if not valido.any():
         raise eng.ImageryError("la vista quedó vacía: todo el AOI está bajo nube o sin dato en esa escena")
     pct_sin_dato = round(100.0 * float((~valido).mean()), 1)
+    plano = eng.BandWindow(leidas.valores[nombres[0]], leidas.transform, leidas.crs, el.bbox)
+    mascara, perdida = None, None
+    if perdida_desde is not None:
+        try:
+            mascara = vista_perdida.leer(eng._window_bounds4326(plano, el.bbox), leidas.crs, leidas.transform,
+                                         *rgb.shape[1:], int(perdida_desde))
+            perdida = vista_perdida.ficha(mascara, int(perdida_desde), leidas.transform, leidas.crs)
+        except eng.ImageryError as exc:   # sin Hansen, la imagen sale igual y lo dice
+            perdida = {"desde": int(perdida_desde), "error": str(exc)[:200]}
     rgb, valido, k = agrandar_y_bordear(rgb.astype("uint8"), valido, aoi_geojson, leidas.transform, leidas.crs,
                                         con_borde=not es_punto, tope=lado)
+    if mascara is not None and perdida is not None:
+        perdida["px_pintados"] = vista_perdida.pintar(rgb, valido, mascara, k, _BORDE)
     png = _png(rgb, valido)
-    plano = eng.BandWindow(leidas.valores[nombres[0]], leidas.transform, leidas.crs, el.bbox)
     return {
         "png_b64": base64.b64encode(png).decode(),
         "producto": product, "pintura": pintura,
@@ -201,5 +215,6 @@ def run_preview(provider: Any, aoi_geojson: dict, limits: Any, *, product: str =
         "pct_px_sin_dato": pct_sin_dato,
         "gris_es": "nube enmascarada o sin dato (no es suelo)",
         "escenas_probadas": sondeo or None,
+        "perdida_pintada": perdida,
         "bounds": eng._window_bounds4326(plano, el.bbox),
     }
