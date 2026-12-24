@@ -178,3 +178,15 @@ def test_perdida_sin_hansen_no_tumba_la_imagen(bandas, monkeypatch):
     with pytest.raises(engine.ImageryError, match="2001 a 2025"):
         vista_previa.run_preview(_Proveedor(), AOI, Limits(), max_px=64, perdida_desde=1999)
     assert vista_previa.run_preview(_Proveedor(), AOI, Limits(), max_px=64)["perdida_pintada"] is None
+
+
+def test_el_marco_de_la_imagen_no_es_borde_de_la_perdida():
+    """Una pérdida que sigue fuera de la imagen no dibuja el marco (Guaviare, Landsat 2014)."""
+    from imagery_mcp.vista_perdida import borde
+
+    todo = np.ones((6, 6), dtype=bool)
+    assert not borde(todo).any()
+    media = np.zeros((6, 6), dtype=bool)
+    media[:, :3] = True                       # la mitad izquierda, pegada al marco
+    linea = borde(media)
+    assert linea[:, 2].all() and not linea[:, :2].any()   # solo la línea donde termina la pérdida
