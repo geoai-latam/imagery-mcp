@@ -136,3 +136,45 @@ def test_vista_chica_se_agranda_y_lleva_el_borde():
     _, _, k2 = agrandar_y_bordear(np.zeros((3, 600, 400), "uint8"), np.ones((600, 400), bool), aoi, tr,
                                   "EPSG:4326", con_borde=False)
     assert k2 == 1
+
+
+def test_perdida_de_hansen_se_pinta_como_borde_magenta(bandas, monkeypatch):
+    """Un bloque de pérdida desde 2021 sale como una línea magenta sobre la imagen, no un relleno."""
+    from imagery_mcp import bosque
+
+    pedidos = {}
+
+    def _mosaico(plantilla, nombrar, capa, bbox, tr, alto, ancho, crs="EPSG:4326"):
+        pedidos.update(capa=capa, crs=crs, forma=(alto, ancho))
+        anio = np.zeros((alto, ancho), dtype="uint8")
+        anio[40:80, 40:80] = 22     # 2022: entra
+        anio[100:120, 100:120] = 15  # 2015: no entra
+        return anio
+
+    monkeypatch.setattr(bosque, "mosaico", _mosaico)
+    r = vista_previa.run_preview(_Proveedor(), AOI, Limits(), max_px=128, perdida_desde=2021)
+    assert pedidos["capa"] == "lossyear" and pedidos["crs"] == "EPSG:32618"
+    p = r["perdida_pintada"]
+    assert p["desde"] == 2021 and "magenta" in p["es"] and p["px_pintados"] > 0
+    lado = pedidos["forma"][0]
+    assert p["ha_aprox_en_la_vista"] == round(40 * 40 * (3000 / lado) ** 2 / 1e4, 2)
+    img = np.asarray(_imagen(r))
+    magenta = (img[..., 0] == 255) & (img[..., 1] == 0) & (img[..., 2] == 255)
+    assert 0 < magenta.sum() < 40 * 4 * 2   # el contorno del bloque, no el bloque
+
+
+def test_perdida_sin_hansen_no_tumba_la_imagen(bandas, monkeypatch):
+    from imagery_mcp import bosque, errores
+
+    def _falla(*a, **kw):
+        raise errores.FuenteNoDisponible("no se pudo leer la tesela")
+
+    monkeypatch.setattr(bosque, "mosaico", _falla)
+    r = vista_previa.run_preview(_Proveedor(), AOI, Limits(), max_px=64, perdida_desde=2021)
+    assert r["png_b64"] and "no se pudo" in r["perdida_pintada"]["error"]
+    monkeypatch.setattr(bosque, "mosaico", lambda *a, **kw: None)
+    r = vista_previa.run_preview(_Proveedor(), AOI, Limits(), max_px=64, perdida_desde=2021)
+    assert r["perdida_pintada"]["sin_cobertura"] is True
+    with pytest.raises(engine.ImageryError, match="2001 a 2025"):
+        vista_previa.run_preview(_Proveedor(), AOI, Limits(), max_px=64, perdida_desde=1999)
+    assert vista_previa.run_preview(_Proveedor(), AOI, Limits(), max_px=64)["perdida_pintada"] is None

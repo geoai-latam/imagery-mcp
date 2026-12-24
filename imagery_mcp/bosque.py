@@ -73,8 +73,10 @@ def rejilla(bbox: tuple) -> tuple[Any, int, int]:
     return from_origin(bbox[0], bbox[3], paso, paso), alto, ancho
 
 
-def leer_en_rejilla(url: str, tr: Any, alto: int, ancho: int, relleno: int = 0) -> np.ndarray | None:
-    """La capa reproyectada (vecino más cercano) a la rejilla; None si el archivo no existe (fuera de cobertura)."""
+def leer_en_rejilla(url: str, tr: Any, alto: int, ancho: int, relleno: int = 0,
+                    crs: Any = "EPSG:4326") -> np.ndarray | None:
+    """La capa reproyectada (vecino más cercano) a la rejilla; None si el archivo no existe (fuera de cobertura).
+    `crs` es el de la rejilla: EPSG:4326 para el cruce de bosque, el UTM de la escena para pintar la vista."""
     import rasterio
     from rasterio.enums import Resampling
     from rasterio.errors import RasterioIOError
@@ -82,7 +84,7 @@ def leer_en_rejilla(url: str, tr: Any, alto: int, ancho: int, relleno: int = 0) 
 
     try:
         with rasterio.Env(**_eng()._GDAL_ENV), rasterio.open(url) as src, WarpedVRT(
-                src, crs="EPSG:4326", transform=tr, width=ancho, height=alto, resampling=Resampling.nearest,
+                src, crs=crs, transform=tr, width=ancho, height=alto, resampling=Resampling.nearest,
                 nodata=relleno) as vrt:
             return vrt.read(1)
     except RasterioIOError as exc:
@@ -102,9 +104,10 @@ def leer_primera(urls: tuple[str, ...], tr: Any, alto: int, ancho: int) -> np.nd
     raise error if error else _eng().ImageryError("sin copias de la capa")
 
 
-def mosaico(plantilla: str, nombrar, capa: str, bbox: tuple, tr: Any, alto: int, ancho: int) -> np.ndarray | None:
+def mosaico(plantilla: str, nombrar, capa: str, bbox: tuple, tr: Any, alto: int, ancho: int,
+            crs: Any = "EPSG:4326") -> np.ndarray | None:
     """Las teselas de 10° de una capa pegadas en la rejilla (el primer valor no nulo gana)."""
-    partes = [leer_en_rejilla(plantilla.format(capa=capa, tesela=nombrar(n, o)), tr, alto, ancho)
+    partes = [leer_en_rejilla(plantilla.format(capa=capa, tesela=nombrar(n, o)), tr, alto, ancho, crs=crs)
               for n, o in _teselas_10(bbox)]
     partes = [p for p in partes if p is not None]
     if not partes:
