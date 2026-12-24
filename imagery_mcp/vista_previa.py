@@ -161,20 +161,38 @@ def cuadro_si_es_punto(aoi: dict, radio_m: float) -> dict:
     return {"type": "Polygon", "coordinates": [[[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]]]}
 
 
+def con_marco(aoi: dict, marco_m: float) -> dict:
+    """El recuadro del polígono agrandado `marco_m` metros por lado (hasta 2 km): un lote de media
+    hectárea son 7 × 7 píxeles y no se ve nada; con su entorno se ve si es potrero, cultivo o pueblo.
+    El borde amarillo sigue siendo el del polígono."""
+    import math
+
+    from imagery_mcp.aoi import aoi_bbox
+
+    m = max(0.0, min(float(marco_m or 0), 2000.0))
+    if not m:
+        return aoi
+    x0, y0, x1, y1 = aoi_bbox(aoi)
+    dy, dx = m / 110_574.0, m / (111_320.0 * max(0.01, math.cos(math.radians((y0 + y1) / 2))))
+    x0, x1, y0, y1 = x0 - dx, x1 + dx, y0 - dy, y1 + dy
+    return {"type": "Polygon", "coordinates": [[[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]]]}
+
+
 def run_preview(provider: Any, aoi_geojson: dict, limits: Any, *, product: str = "true_color",
                 date_from: str | None = None, date_to: str | None = None, scene_id: str | None = None,
                 max_cloud_pct: float | None = None, collection: str | None = None, max_px: int = 512,
-                radius_m: float = 500.0, perdida_desde: int | None = None) -> dict:
+                radius_m: float = 500.0, perdida_desde: int | None = None, marco_m: float = 0.0) -> dict:
     eng = _eng()
     if perdida_desde is not None and not vista_perdida.ANIO_MIN <= int(perdida_desde) <= vista_perdida.ANIO_MAX:
         raise eng.ImageryError(f"perdida_desde va de {vista_perdida.ANIO_MIN} a {vista_perdida.ANIO_MAX} "
                                "(los años de pérdida de Hansen GFC v1.13)")
     es_punto = cuadro_si_es_punto(aoi_geojson, radius_m) is not aoi_geojson
     aoi_geojson = cuadro_si_es_punto(aoi_geojson, radius_m)
+    ventana = aoi_geojson if es_punto else con_marco(aoi_geojson, marco_m)
     lado = max(64, min(int(max_px), MAX_LADO))
     nombres = _bandas_de(product)
     nubes = max_cloud_pct if (max_cloud_pct is not None or scene_id) else NUBES_CANDIDATAS
-    el = elegir_escena(provider, aoi_geojson, date_from, date_to, scene_id, limits, nubes, collection)
+    el = elegir_escena(provider, ventana, date_from, date_to, scene_id, limits, nubes, collection)
     sondeo: list[dict] = []
     if not scene_id and len(el.scenes) > 1:
         escena, sondeo = mejor_escena_local(provider, el, nombres, limits)
@@ -211,6 +229,7 @@ def run_preview(provider: Any, aoi_geojson: dict, limits: Any, *, product: str =
         "pixeles": {"alto": int(rgb.shape[1]), "ancho": int(rgb.shape[2]),
                     "metros_por_pixel": round(abs(leidas.transform.a), 1), "agrandada_x": k},
         "borde_es": None if es_punto else "amarillo: el borde del polígono pedido",
+        "marco_m": None if es_punto or ventana is aoi_geojson else round(max(0.0, min(float(marco_m), 2000.0))),
         "cloud_mask": cloud_mask_payload(leidas.cloud_pct_masked),
         "pct_px_sin_dato": pct_sin_dato,
         "gris_es": "nube enmascarada o sin dato (no es suelo)",

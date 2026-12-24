@@ -38,6 +38,7 @@ def registrar(mcp, wrap, provider, limits) -> None:
         max_px: int = 512,
         radius_m: float = 500.0,
         perdida_desde: int | None = None,
+        marco_m: float = 0.0,
     ) -> CallToolResult:
         """VER LA IMAGEN: devuelve un PNG del AOI (≤ 1024 px; por defecto 512) para que un modelo con visión
         lo MIRE y describa lo que hay (una mina, un río desbordado, una vía nueva, si una «pérdida» es en
@@ -45,8 +46,10 @@ def registrar(mcp, wrap, provider, limits) -> None:
         Estiramiento p2–p98; lo GRIS es nube o sin dato, no suelo. Incluye la escena, la resolución y el %
         enmascarado. Basta un PUNTO (lon, lat): se mira el cuadro de `radius_m` alrededor (por defecto 500 m →
         1 km de lado). `perdida_desde` (2001-2025) pinta en magenta el borde de la pérdida de copa de Hansen desde
-        ese año, para ver dónde está. Mirar no es medir: las cifras salen de imagery_ndvi / imagery_change / etc."""
+        ese año, para ver dónde está. `marco_m` (0-2000) agranda el recuadro de un polígono esos metros por lado
+        para ver su entorno; el borde amarillo sigue siendo el del polígono y el % de nubes es el del recuadro. Mirar no es medir: las cifras salen de imagery_ndvi / imagery_change / etc."""
         return resultado(wrap(run_preview, provider, aoi_geojson, limits, product=product, date_from=date_from,
                               date_to=date_to, scene_id=scene_id, max_cloud_pct=max_cloud_pct,
                               collection=collection, max_px=int(max_px), radius_m=float(radius_m),
-                              perdida_desde=None if perdida_desde is None else int(perdida_desde)))
+                              perdida_desde=None if perdida_desde is None else int(perdida_desde),
+                              marco_m=float(marco_m)))
