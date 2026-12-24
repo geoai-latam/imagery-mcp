@@ -18,7 +18,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["imagery_mcp"]
+packages = ["imagery_mcp", "geo_mcp_kit"]
 
 [tool.setuptools.dynamic]
 dependencies = { file = ["requirements.txt"] }
@@ -72,6 +72,8 @@ max-complexity = 12
 
 [tool.ruff.lint.isort]
 known-first-party = ["geo_copilot"]
+# geo_mcp_kit vive en el repo desde 2026-12-24, pero se ordena como antes, cuando era dependencia
+known-third-party = ["geo_mcp_kit"]
 
 [tool.ruff.lint.per-file-ignores]
 # Test files often shadow builtins / accept unused fixtures.

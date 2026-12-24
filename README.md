@@ -5,7 +5,7 @@ QGIS, el tuyo) le pasa un polígono y recibe **hechos con fuente y licencia**, n
 bosque y pérdida desde una fecha de corte (EUDR), inundación por radar, indicios de minería, altura
 del dosel, crecimiento urbano, series de tiempo, quemas, relieve y cuencas, y embeddings AlphaEarth.
 
-Nació dentro de [geo-copilot](https://github.com/geoai-latam/geo-copilot) (`services/imagery_mcp`) y se
+Nació dentro de geo-copilot (`services/imagery_mcp`) y se
 separó con su historial el 2026-12-08. geo-copilot lo consume como un MCP externo más, por la
 imagen `ghcr.io/geoai-latam/imagery-mcp`.
 
@@ -130,12 +130,22 @@ docker run -p 9100:9100 -e IMAGERY_MCP_KEYS='[...]' ghcr.io/geoai-latam/imagery-
 ```
 
 El kit común de los servidores MCP (`geo_mcp_kit`: auth con scopes, rate limit, contrato GeoResult)
-vive en geo-copilot y llega **fijado a un commit** en `requirements.txt`: subirlo es un cambio
-explícito, con las pruebas de aquí.
+vive en este repo, en `geo_mcp_kit/`, copiado el 2026-12-24 del commit `151ae90` de geo-copilot
+(Apache-2.0).
+
+### Conectarlo a tu agente
+
+El servidor habla MCP por HTTP en `/mcp`. Con Claude Code, una línea, con la misma llave que
+pusiste en `IMAGERY_MCP_KEYS`:
+
+```bash
+claude mcp add --transport http imagery http://localhost:9100/mcp --header "Authorization: Bearer <secreto>"
+```
+
+Cualquier otro cliente MCP con transporte HTTP se conecta igual: la URL y la cabecera `Authorization: Bearer`.
 
 ## Tests
 
 `pytest` corre las pruebas offline (STAC y COG simulados), la auth y el trinquete de tamaño (500 líneas
 por archivo, 60 por función; `python tests/test_tamano_codigo.py --actualizar` solo baja la base).
-Las que leen datos reales: `pytest -m integration`. La integración con la app (hub, teselas, pines) sigue
-en geo-copilot (`tests/test_imagery_via_hub.py`).
+Las que leen datos reales: `pytest -m integration`. 
