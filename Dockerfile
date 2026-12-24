@@ -13,8 +13,7 @@ RUN echo "parches del SO: ${PARCHES_SO:-sin fecha}" && apt-get update && apt-get
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /srv
-# Contexto de build = raíz de este repo. El kit común de los MCP (geo_mcp_kit) vive en geo-copilot y
-# llega FIJADO a un commit (requirements.txt); se sube a propósito, con sus pruebas.
+# Contexto de build = raíz de este repo. El kit común de los MCP (geo_mcp_kit) vive aquí mismo.
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 # Extensiones de DuckDB del catálogo (httpfs, spatial) instaladas en la imagen: en marcha el
@@ -32,6 +31,7 @@ RUN python -c "import duckdb; c = duckdb.connect(); c.execute(\"SET extension_di
 # propias y vendorizadas (Trivy); fuera de la imagen final.
 RUN pip uninstall -y wheel setuptools pip
 
+COPY geo_mcp_kit/ ./geo_mcp_kit/
 COPY imagery_mcp/ ./imagery_mcp/
 
 # Usuario sin privilegios (mismo estándar que el sandbox endurecido).
