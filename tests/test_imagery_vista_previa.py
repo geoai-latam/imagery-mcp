@@ -190,3 +190,23 @@ def test_el_marco_de_la_imagen_no_es_borde_de_la_perdida():
     media[:, :3] = True                       # la mitad izquierda, pegada al marco
     linea = borde(media)
     assert linea[:, 2].all() and not linea[:, :2].any()   # solo la línea donde termina la pérdida
+
+
+def test_el_marco_agranda_el_recuadro_y_no_el_borde(monkeypatch):
+    """Un lote chico con `marco_m` se lee con su entorno; el borde amarillo sigue siendo el del lote."""
+    caja = vista_previa.con_marco(AOI, 200)["coordinates"][0]
+    assert caja[0][0] < -74.1 - 0.0017 and caja[2][1] > 4.61 + 0.0017   # ~200 m por lado (0,0018°)
+    assert vista_previa.con_marco(AOI, 0) is AOI
+    assert vista_previa.con_marco(AOI, 99_999)["coordinates"][0][0][0] > -74.1 - 0.019   # tope de 2 km
+    leidos: list = []
+
+    def _leer(href, bbox, max_lado_px=None, **kw):
+        leidos.append(tuple(bbox))
+        return engine.BandWindow(np.full((64, 64), 0.1, "float32"), from_origin(600000, 510000, 10, 10),
+                                 "EPSG:32618", bbox)
+
+    monkeypatch.setattr(engine, "read_band_window", _leer)
+    r = vista_previa.run_preview(_Proveedor(), AOI, Limits(), max_px=64, marco_m=200)
+    assert r["marco_m"] == 200 and r["borde_es"].startswith("amarillo")
+    assert min(b[0] for b in leidos) < -74.1 - 0.0017
+    assert vista_previa.run_preview(_Proveedor(), AOI, Limits(), max_px=64)["marco_m"] is None
