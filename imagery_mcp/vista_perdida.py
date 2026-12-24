@@ -29,8 +29,10 @@ def leer(bounds4326: list, crs: Any, transform: Any, alto: int, ancho: int, desd
 
 
 def borde(mascara: np.ndarray) -> np.ndarray:
-    """Los píxeles de la máscara que tocan uno de afuera (vecindad de 4): una línea, no un relleno."""
-    m = np.pad(mascara, 1, constant_values=False)
+    """Los píxeles de la máscara que tocan uno de afuera (vecindad de 4): una línea, no un relleno.
+    El marco de la imagen no es un borde: se rellena con el valor del píxel de al lado, para que la
+    pérdida que sigue fuera de la imagen no dibuje el marco."""
+    m = np.pad(mascara, 1, mode="edge")
     adentro = m[:-2, 1:-1] & m[2:, 1:-1] & m[1:-1, :-2] & m[1:-1, 2:]
     return mascara & ~adentro
 
