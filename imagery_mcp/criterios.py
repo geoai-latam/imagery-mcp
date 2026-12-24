@@ -34,14 +34,16 @@ CRITERIOS: dict[str, dict[str, Any]] = {
                        "corte de la EUDR.",
     },
     "rspo_hcv": {
-        "norma": "RSPO P&C 2024 v4.2, criterio 7.7: bosque primario y altos valores de conservación "
+        "norma": "RSPO P&C 2024 v4.2, criterio 7.7 (en los P&C 2018 era el 7.12): bosque primario y "
+                 "altos valores de conservación "
                  "(HCV) desde noviembre de 2005",
         "corte": date(2005, 10, 31), "aproximado": True, "linea_base": "hansen",
         "advertencia": "La norma dice noviembre de 2005, sin día: se toma el 01-11-2005. Lo primario y "
                        "lo HCV salen de una evaluación HCV; la pérdida de copa solo la marca.",
     },
     "rspo_hcs": {
-        "norma": "RSPO P&C 2024 v4.2, criterio 7.7: alto stock de carbono (HCS) desde el 15-11-2018",
+        "norma": "RSPO P&C 2024 v4.2, criterio 7.7 (en los P&C 2018 era el 7.12): alto stock de "
+                 "carbono (HCS) desde el 15-11-2018",
         "corte": date(2018, 11, 14), "aproximado": False, "linea_base": "hansen",
         "advertencia": "Lo HCS sale de una evaluación HCV-HCS integrada; la pérdida de copa solo la "
                        "marca. La turba es otro criterio (7.4, sin desmonte desde el mismo corte) y "
