@@ -159,7 +159,10 @@ def _pct(v: np.ndarray, q: float) -> float:
 
 def hechos_zona(aoi_geojson: dict, bbox: tuple[float, float, float, float]) -> dict[str, Any]:
     """Los números del relieve de una zona: elevación, pendiente y orientación dominante."""
-    dem, transform, (dx, dy) = leer_zona(bbox)
+    # la pendiente pide al menos dos píxeles por eje: un predio más angosto que eso (40 m de ancho
+    # a 30 m por píxel) se lee con un margen de tres píxeles; la máscara sigue siendo la del polígono
+    m = 3 / 3600
+    dem, transform, (dx, dy) = leer_zona((bbox[0] - m, bbox[1] - m, bbox[2] + m, bbox[3] + m))
     dentro = mascara_aoi(aoi_geojson, dem.shape, transform) & np.isfinite(dem)
     if not dentro.any():
         raise ImageryError("la zona no tiene datos de elevación (¿mar abierto?)")
