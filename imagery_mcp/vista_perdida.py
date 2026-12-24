@@ -57,7 +57,8 @@ def ficha(mascara: np.ndarray | None, desde: int, transform: Any, crs: Any) -> d
 
     proyectada = rasterio.crs.CRS.from_user_input(crs).is_projected
     ha = round(float(mascara.sum()) * abs(transform.a * transform.e) / 1e4, 2) if proyectada else None
-    return {"desde": desde, "fuente": "Hansen GFC-2025 v1.13, lossyear",
+    return {"desde": desde, "fuente": "Hansen/UMD/Google/USGS/NASA, Global Forest Change 2000-2025 v1.13 (lossyear)",
+            "licencia": "CC BY 4.0",
             "es": f"magenta: borde de la pérdida de copa de Hansen desde {desde}, en el lote y su entorno",
             "ha_aprox_en_la_vista": ha,
             "nota": "píxel de 30 m remuestreado a la rejilla de la escena; pérdida de copa no es deforestación; "
